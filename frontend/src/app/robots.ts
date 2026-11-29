@@ -1,42 +1,28 @@
 import type { MetadataRoute } from 'next';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
 
 export default function robots(): MetadataRoute.Robots {
-  // In production environments (Vercel, Node server), NEXT_PUBLIC_SITE_URL or NEXT_PUBLIC_BASE_URL can override.
-  // Defaults to the canonical production domain: https://anuprawat.com
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_PRODUCTION_URL ||
-    (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL?.includes('localhost')
-      ? process.env.NEXT_PUBLIC_SITE_URL
-      : null) ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    'https://anuprawat.com'
-  ).replace(/\/+$/, '');
+  const siteUrl = getProductionSiteUrl();
+
+  const disallowedRoutes = [
+    '/dashboard/',
+    '/api/',
+    '/login-page',
+    '/login',
+    '/hero-section',
+  ];
 
   return {
     rules: [
       {
         userAgent: '*',
         allow: '/',
-        disallow: [
-          '/dashboard/',
-          '/api/',
-          '/login-page',
-          '/login',
-        ],
+        disallow: disallowedRoutes,
       },
       {
-        userAgent: [
-          'Googlebot',
-          'Googlebot-Image',
-          'Bingbot',
-        ],
+        userAgent: ['Googlebot', 'Googlebot-Image', 'Bingbot'],
         allow: '/',
-        disallow: [
-          '/dashboard/',
-          '/api/',
-          '/login-page',
-          '/login',
-        ],
+        disallow: disallowedRoutes,
       },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
