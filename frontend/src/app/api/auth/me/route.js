@@ -9,11 +9,13 @@ export async function GET(request) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const authHeader = request.headers.get('authorization');
 
       const backendRes = await fetch(resolveApiUrl('/auth/me'), {
         method: 'GET',
         headers: {
           Cookie: cookieHeader,
+          ...(authHeader ? { Authorization: authHeader } : {}),
           'X-Requested-With': 'XMLHttpRequest',
         },
         signal: controller.signal,
@@ -27,8 +29,10 @@ export async function GET(request) {
       // Backend offline — proceed to local fallback
     }
 
-    // 2. Check local fallback cookie
-    const token = request.cookies.get('accessToken')?.value;
+    // 2. Check local fallback cookie or Bearer token
+    const token =
+      request.cookies.get('accessToken')?.value ||
+      request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
     if (!token) {
       return NextResponse.json(
         { success: false, message: 'Authentication required' },

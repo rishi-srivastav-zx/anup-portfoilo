@@ -55,11 +55,13 @@ export const authController = {
             setAccessTokenCookie(res, accessToken);
             setRefreshTokenCookie(res, refreshToken);
 
-            // Return safe user information only — no tokens, secrets, or password hashes
+            // Return safe user information and short-lived accessToken for Bearer fallback
+            // (ensures auth works when browsers block cross-site third-party cookies)
             res.status(200).json({
                 success: true,
                 message: "Authentication successful.",
                 user: sanitizeUser(user),
+                accessToken,
             });
         } catch (error) {
             next(error);
@@ -90,6 +92,7 @@ export const authController = {
                 success: true,
                 message: "Token refreshed successfully.",
                 user: sanitizeUser(user),
+                accessToken,
             });
         } catch (error) {
             // Only clear cookies if the failure is definitively an authentication error (401),

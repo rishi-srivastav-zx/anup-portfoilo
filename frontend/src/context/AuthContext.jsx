@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, SERVER_URL, API_BASE_URL, resolveApiUrl } from "@/api";
+import { getAuthToken, setAuthToken, clearAuthToken } from "@/api/client/intercepters";
 
 const AUTH_SESSION_KEY = "studio_auth_session";
 
@@ -22,12 +23,14 @@ let lastVerifiedTimestamp = 0;
 const VERIFY_THROTTLE_MS = 15000; // 15 seconds throttle for background validation
 
 /**
- * Safely hydrate user from sessionStorage on client mount (NO tokens, only public profile metadata)
+ * Safely hydrate user from localStorage (with sessionStorage fallback) on client mount
  */
 const getInitialUser = () => {
     if (typeof window === "undefined") return null;
     try {
-        const stored = sessionStorage.getItem(AUTH_SESSION_KEY);
+        const stored =
+            localStorage.getItem(AUTH_SESSION_KEY) ||
+            sessionStorage.getItem(AUTH_SESSION_KEY);
         if (stored) {
             const parsed = JSON.parse(stored);
             if (parsed && parsed.id) return parsed;
@@ -55,7 +58,7 @@ export const AuthProvider = ({ children }) => {
     }, [user]);
 
     /**
-     * Persist public user info to sessionStorage
+     * Persist public user info to localStorage (and sessionStorage for compatibility)
      */
     const saveUserSession = useCallback((userData) => {
         if (!userData) return;
@@ -63,7 +66,9 @@ export const AuthProvider = ({ children }) => {
         setUser(userData);
         if (typeof window !== "undefined") {
             try {
-                sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(userData));
+                const serialized = JSON.stringify(userData);
+                localStorage.setItem(AUTH_SESSION_KEY, serialized);
+                sessionStorage.setItem(AUTH_SESSION_KEY, serialized);
             } catch {
                 // Ignore storage exceptions
             }
@@ -71,14 +76,16 @@ export const AuthProvider = ({ children }) => {
     }, []);
 
     /**
-     * Clear user session from state and storage
+     * Clear user session from state, localStorage, sessionStorage, and token store
      */
     const clearUserSession = useCallback(() => {
         userRef.current = null;
         setUser(null);
         lastVerifiedTimestamp = 0;
+        clearAuthToken();
         if (typeof window !== "undefined") {
             try {
+                localStorage.removeItem(AUTH_SESSION_KEY);
                 sessionStorage.removeItem(AUTH_SESSION_KEY);
             } catch {
                 // Ignore storage exceptions
@@ -110,11 +117,17 @@ export const AuthProvider = ({ children }) => {
                     setAuthError(null);
                     setNetworkError(false);
 
-                    // 1. Query /api/auth/me (HttpOnly access cookie attached by browser automatically)
+                    // 1. Query /api/auth/me (HttpOnly cookie + Bearer token fallback)
+                    const currentToken = getAuthToken();
+                    const meHeaders = { "X-Requested-With": "XMLHttpRequest" };
+                    if (currentToken) {
+                        meHeaders.Authorization = `Bearer ${currentToken}`;
+                    }
+
                     const meRes = await fetch(resolveApiUrl("/auth/me"), {
                         method: "GET",
                         credentials: "include",
-                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                        headers: meHeaders,
                     });
 
                     if (meRes.ok) {
@@ -143,6 +156,9 @@ export const AuthProvider = ({ children }) => {
 
                             if (refreshRes.ok) {
                                 const refreshData = await refreshRes.json();
+                                if (refreshData?.accessToken) {
+                                    setAuthToken(refreshData.accessToken);
+                                }
                                 if (refreshData?.user) {
                                     saveUserSession(refreshData.user);
                                     lastVerifiedTimestamp = Date.now();
@@ -280,7 +296,10 @@ export const AuthProvider = ({ children }) => {
                     throw new Error(data.message || "Failed to log in.");
                 }
 
-                // Immediately establish authenticated state and cache
+                // Immediately establish authenticated state, localStorage token, and cache
+                if (data.accessToken) {
+                    setAuthToken(data.accessToken);
+                }
                 saveUserSession(data.user);
                 lastVerifiedTimestamp = Date.now();
                 setIsInitializing(false);
@@ -394,9 +413,11 @@ export const AuthProvider = ({ children }) => {
     const authFetch = useCallback(
         async (url, options = {}) => {
             const endpoint = resolveApiUrl(url);
+            const token = getAuthToken();
             const headers = {
                 ...(options.headers || {}),
                 "X-Requested-With": "XMLHttpRequest",
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             };
 
             let response = await fetch(endpoint, {
@@ -408,9 +429,14 @@ export const AuthProvider = ({ children }) => {
             if (response.status === 401) {
                 const refreshed = await checkAuth(true);
                 if (refreshed.success) {
+                    const nextToken = getAuthToken();
+                    const retryHeaders = {
+                        ...headers,
+                        ...(nextToken ? { Authorization: `Bearer ${nextToken}` } : {}),
+                    };
                     response = await fetch(endpoint, {
                         ...options,
-                        headers,
+                        headers: retryHeaders,
                         credentials: "include",
                     });
                 } else {

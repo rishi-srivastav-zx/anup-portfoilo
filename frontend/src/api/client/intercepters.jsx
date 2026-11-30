@@ -8,10 +8,38 @@ let refreshSubscribers = [];
 // Registered unauthorized callback (e.g. from React context or navigation)
 let onUnauthorizedCallback = null;
 
-// Backwards-compatible stubs for exports (no raw JWT in JS)
-export const getAuthToken = () => null;
-export const setAuthToken = () => {};
-export const clearAuthToken = () => {};
+const ACCESS_TOKEN_KEY = "studio_access_token";
+
+export const getAuthToken = () => {
+    if (typeof window === "undefined") return null;
+    try {
+        return localStorage.getItem(ACCESS_TOKEN_KEY) || null;
+    } catch {
+        return null;
+    }
+};
+
+export const setAuthToken = (token) => {
+    if (typeof window === "undefined") return;
+    try {
+        if (token) {
+            localStorage.setItem(ACCESS_TOKEN_KEY, token);
+        } else {
+            localStorage.removeItem(ACCESS_TOKEN_KEY);
+        }
+    } catch {
+        // Ignore storage exceptions
+    }
+};
+
+export const clearAuthToken = () => {
+    if (typeof window === "undefined") return;
+    try {
+        localStorage.removeItem(ACCESS_TOKEN_KEY);
+    } catch {
+        // Ignore storage exceptions
+    }
+};
 
 export const registerOnUnauthorized = (callback) => {
     onUnauthorizedCallback = callback;
@@ -79,8 +107,11 @@ export const setupInterceptors = (axiosInstance) => {
             // CSRF defense-in-depth: custom header prevents simple cross-site form submission
             config.headers["X-Requested-With"] = "XMLHttpRequest";
 
-            // Strip any accidental manual Authorization header — auth is 100% cookie-driven
-            delete config.headers.Authorization;
+            // Attach Bearer token fallback from localStorage when third-party cookies are blocked
+            const token = getAuthToken();
+            if (token && !config.headers.Authorization) {
+                config.headers.Authorization = `Bearer ${token}`;
+            }
 
             // Track request start time for latency/slow network monitoring
             config.metadata = { startTime: Date.now() };
@@ -174,15 +205,20 @@ export const setupInterceptors = (axiosInstance) => {
                         );
 
                         if (refreshResponse.ok) {
+                            const refreshData = await refreshResponse.json().catch(() => null);
+                            if (refreshData?.accessToken) {
+                                setAuthToken(refreshData.accessToken);
+                            }
                             isRefreshing = false;
                             onRefreshed();
-                            // Retry original request — browser will automatically include updated cookie
+                            // Retry original request — browser will include updated cookie / Bearer token
                             return axiosInstance(originalRequest);
                         }
 
                         // Only confirmed 401 means the refresh token is genuinely dead
                         if (refreshResponse.status === 401) {
                             isRefreshing = false;
+                            clearAuthToken();
                             const authErr = new Error("Session expired. Please log in again.");
                             onRefreshFailed(authErr);
                             if (onUnauthorizedCallback) {

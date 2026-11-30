@@ -78,12 +78,13 @@ export async function POST(request) {
 
     const mockAccessToken = 'session_' + Buffer.from(email + ':' + Date.now()).toString('base64');
 
-    // Return safe user payload only — NO accessToken in JSON
+    // Return user payload and accessToken for localStorage Bearer fallback
     const response = NextResponse.json(
       {
         success: true,
         message: 'Authentication successful.',
         user: mockUser,
+        accessToken: mockAccessToken,
       },
       { status: 200 }
     );
