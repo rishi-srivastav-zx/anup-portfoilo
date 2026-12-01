@@ -6,9 +6,10 @@ import { FORM_STEPS } from "../config/blogFormConfig";
 import { ArrowLeft, ArrowRight, Save, Send } from "lucide-react";
 
 export default function StepNavigationControls() {
-  const { currentStep, prevStep, nextStep, saveArticle, isSaving } = useBlogForm();
+  const { currentStep, prevStep, nextStep, saveArticle, isSaving, isFromScheduler, formData } = useBlogForm();
   const isFirstStep = currentStep === 1;
   const isLastStep = currentStep === FORM_STEPS.length;
+  const targetStatus = isFromScheduler ? formData.status || "draft" : "published";
 
   return (
     <div className="py-6 border-t border-[#14100E]/15 bg-[#E6DDD2] sticky bottom-0 z-20">
@@ -28,11 +29,11 @@ export default function StepNavigationControls() {
         <button
           type="button"
           disabled={isSaving}
-          onClick={() => saveArticle("published")}
+          onClick={() => saveArticle(targetStatus)}
           className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono-tech text-[#6B625A] hover:text-[#14100E] hover:underline"
         >
           <Save className="w-3.5 h-3.5" />
-          <span>Save Changes</span>
+          <span>{isFromScheduler ? "Save & Return to Queue" : "Save Changes"}</span>
         </button>
 
         {/* Next or Publish */}
@@ -40,11 +41,20 @@ export default function StepNavigationControls() {
           <button
             type="button"
             disabled={isSaving}
-            onClick={() => saveArticle("published")}
+            onClick={() => saveArticle(targetStatus)}
             className="px-6 py-2.5 bg-[#012CEB] hover:bg-[#0022BD] text-white text-xs font-mono-tech font-bold rounded-xl shadow-[3px_3px_0_#14100E] transition-all inline-flex items-center gap-2 cursor-pointer"
           >
-            <Send className="w-4 h-4" />
-            <span>Publish Article Live</span>
+            {isFromScheduler ? (
+              <>
+                <Save className="w-4 h-4" />
+                <span>Save & Return to Queue</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-4 h-4" />
+                <span>Publish Article Live</span>
+              </>
+            )}
           </button>
         ) : (
           <button

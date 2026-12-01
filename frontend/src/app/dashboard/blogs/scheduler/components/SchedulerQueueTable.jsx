@@ -22,6 +22,7 @@ import {
   Layers,
   Sparkles,
   Trash2,
+  Edit,
 } from "lucide-react";
 import SchedulerConfirmModal from "./SchedulerConfirmModal";
 import BlogHistoryModal from "./BlogHistoryModal";
@@ -282,9 +283,18 @@ export default function SchedulerQueueTable({
                         </div>
 
                         <div className="min-w-0 max-w-xs sm:max-w-md">
-                          <div className="font-editorial font-bold text-sm text-[#14100E] truncate">
-                            {row.title}
-                          </div>
+                          {row.blogId || row.blog_id ? (
+                            <Link
+                              href={`/dashboard/blogs/blogs-form?edit=${row.blogId || row.blog_id}&from=scheduler`}
+                              className="font-editorial font-bold text-sm text-[#14100E] hover:text-[#012CEB] transition-colors truncate block"
+                            >
+                              {row.title}
+                            </Link>
+                          ) : (
+                            <div className="font-editorial font-bold text-sm text-[#14100E] truncate">
+                              {row.title}
+                            </div>
+                          )}
                           <div className="text-[11px] font-mono text-[#6B625A] truncate">
                             /{row.slug}
                           </div>
@@ -460,6 +470,17 @@ export default function SchedulerQueueTable({
                             title="View on live site"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
+                          </Link>
+                        )}
+
+                        {/* Edit Queued Article */}
+                        {row.status !== "processing" && (row.blogId || row.blog_id) && (
+                          <Link
+                            href={`/dashboard/blogs/blogs-form?edit=${row.blogId || row.blog_id}&from=scheduler`}
+                            className="p-1.5 rounded-lg border border-[#14100E]/20 bg-[#F4EFE6] hover:bg-[#012CEB] text-[#14100E] hover:text-white transition-colors"
+                            title="Edit queued article"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
                           </Link>
                         )}
 

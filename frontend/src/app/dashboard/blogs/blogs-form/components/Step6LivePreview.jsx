@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 export default function Step6LivePreview() {
-  const { formData, saveArticle, goToStep } = useBlogForm();
+  const { formData, saveArticle, goToStep, isFromScheduler } = useBlogForm();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = () => {
@@ -48,11 +48,20 @@ export default function Step6LivePreview() {
           </button>
           <button
             type="button"
-            onClick={() => saveArticle("published")}
+            onClick={() => saveArticle(isFromScheduler ? formData.status || "draft" : "published")}
             className="px-4 py-1.5 bg-[#012CEB] hover:bg-[#0022BD] text-white text-xs font-mono-tech font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>Publish Article Now</span>
+            {isFromScheduler ? (
+              <>
+                <Save className="w-3.5 h-3.5" />
+                <span>Save & Return to Queue</span>
+              </>
+            ) : (
+              <>
+                <Send className="w-3.5 h-3.5" />
+                <span>Publish Article Now</span>
+              </>
+            )}
           </button>
         </div>
       </div>

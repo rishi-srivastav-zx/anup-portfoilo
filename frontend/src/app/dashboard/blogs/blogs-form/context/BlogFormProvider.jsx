@@ -21,6 +21,7 @@ export function BlogFormProvider({ children, initialEditId = null }) {
   const searchParams = useSearchParams();
   const editParam = initialEditId || (searchParams ? searchParams.get("edit") : null);
   const slugParam = searchParams ? searchParams.get("slug") : null;
+  const isFromScheduler = (searchParams ? searchParams.get("from") : null) === "scheduler";
 
   const [formData, setFormData] = useState(() => ({
     ...INITIAL_ARTICLE_STATE,
@@ -781,8 +782,8 @@ export function BlogFormProvider({ children, initialEditId = null }) {
         setErrors({});
         setIsDirty(false);
 
-        // Navigate to the All Blogs section
-        router.push("/dashboard/blogs");
+        // Navigate back to the Scheduler Queue or All Blogs section
+        router.push(isFromScheduler ? "/dashboard/blogs/scheduler" : "/dashboard/blogs");
 
         return finalArticle;
       } catch (err) {
@@ -793,7 +794,7 @@ export function BlogFormProvider({ children, initialEditId = null }) {
         setIsSaving(false);
       }
     },
-    [formData, router, showToast]
+    [formData, isFromScheduler, router, showToast]
   );
 
   // Load a complete sample template
@@ -875,6 +876,7 @@ export function BlogFormProvider({ children, initialEditId = null }) {
     loadTemplate,
     resetForm,
     showToast,
+    isFromScheduler,
   };
 
   return (
