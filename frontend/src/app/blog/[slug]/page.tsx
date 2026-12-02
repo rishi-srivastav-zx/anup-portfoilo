@@ -276,7 +276,16 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         />
       </main>
 
-      <Footer />
+      <Footer
+        categories={Array.from(
+          new Set(
+            [
+              article.category,
+              ...(article.relatedArticles?.map((rel) => rel.category) || []),
+            ].filter(Boolean)
+          )
+        )}
+      />
     </div>
   );
 }

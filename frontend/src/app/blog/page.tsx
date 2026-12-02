@@ -60,6 +60,9 @@ export const metadata: Metadata = {
 
 export default async function BlogPage() {
   const dynamicArticles = await fetchDynamicArticles();
+  const activeCategories = Array.from(
+    new Set(dynamicArticles.map((article) => article.category).filter(Boolean))
+  );
 
   // Structured Data Schema for Blog Catalog (JSON-LD)
   const jsonLd = {
@@ -117,7 +120,7 @@ export default async function BlogPage() {
         </Suspense>
       </main>
 
-      <Footer />
+      <Footer categories={activeCategories} />
     </div>
   );
 }

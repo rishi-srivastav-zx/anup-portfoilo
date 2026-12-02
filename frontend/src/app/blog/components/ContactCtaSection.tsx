@@ -36,8 +36,12 @@ export default function ContactCtaSection({ onNavigate }: ContactCtaSectionProps
       onNavigate(path);
       return;
     }
-    if (path === '/' || path === '/home' || path.startsWith('/#')) {
-      window.location.href = path === '/' ? '/#home' : path;
+    if (path === '/' || path === '/home' || path === '/#home') {
+      window.location.href = '/';
+      return;
+    }
+    if (path.startsWith('/#')) {
+      window.location.href = path;
       return;
     }
     if (path === '/about' || path === '/work' || path === '/visuals' || path === '/contact') {

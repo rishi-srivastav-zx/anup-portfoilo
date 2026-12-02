@@ -39,7 +39,7 @@ export default function App() {
       targetUrl === '#home' ||
       targetUrl === '/#home'
     ) {
-      window.location.href = '/#home';
+      window.location.href = '/';
       return;
     }
     if (

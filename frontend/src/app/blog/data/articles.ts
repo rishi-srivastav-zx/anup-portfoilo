@@ -260,6 +260,16 @@ export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArtic
   return null;
 }
 
+/**
+ * Fetches published blog articles for the /blog listing page.
+ *
+ * Scaling note (>50 published articles):
+ * The backend /api/blogs endpoint caps `limit` at 100 per request. To support
+ * >50 (or >100) published articles safely without breaking existing clients,
+ * loop over `pagination.totalPages` (similar to `fetchAllPublishedBlogEntries`
+ * in `src/lib/sitemap/fetchers.ts`) or pass server-driven `?page=` pagination
+ * from `blog/page.tsx`.
+ */
 export async function fetchDynamicArticles(limit = 50): Promise<BlogArticle[]> {
   try {
     const controller = new AbortController();

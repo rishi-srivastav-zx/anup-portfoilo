@@ -195,8 +195,12 @@ export default function BlogLanding({
       onNavigate(path);
       return;
     }
-    if (path === '/' || path === '/home' || path.startsWith('/#')) {
-      window.location.href = path === '/' ? '/#home' : path;
+    if (path === '/' || path === '/home' || path === '/#home') {
+      window.location.href = '/';
+      return;
+    }
+    if (path.startsWith('/#')) {
+      window.location.href = path;
       return;
     }
     if (path === '/about' || path === '/work' || path === '/visuals' || path === '/contact') {
@@ -321,6 +325,18 @@ export default function BlogLanding({
         className="border-b border-[#14100E]/15 bg-[#E6DDD2] text-[#14100E]"
       >
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 py-12 sm:py-16 lg:py-20">
+          <div className="mb-8 pb-4 border-b border-[#14100E]/15 flex flex-wrap items-baseline justify-between gap-3">
+            <h1
+              id="journal-hero-heading"
+              className="font-editorial text-2xl sm:text-3xl font-semibold text-[#14100E] tracking-tight"
+            >
+              The Cinematic Journal
+            </h1>
+            <span className="text-xs font-mono-tech uppercase tracking-wider text-[#6B625A]">
+              Essays &amp; Field Notes by Anup Rawat
+            </span>
+          </div>
+
           {featuredArticle ? (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
               {/* Left Column: Featured Article Editorial Typography */}
@@ -342,13 +358,12 @@ export default function BlogLanding({
                     onClick={(e) => handleArticleClick(e, featuredArticle.slug)}
                     className="group block"
                   >
-                    <h1
-                      id="journal-hero-heading"
+                    <h2
                       className="font-editorial text-4xl sm:text-5xl lg:text-[3.65rem] font-semibold text-[#14100E] group-hover:text-[#012CEB] tracking-tight leading-[1.06] transition-colors"
                       style={{ textWrap: 'balance' }}
                     >
                       {featuredArticle.title}
-                    </h1>
+                    </h2>
                   </a>
 
                   <p className="text-base sm:text-lg text-[#6B625A] leading-relaxed max-w-xl line-clamp-3">
@@ -431,13 +446,12 @@ export default function BlogLanding({
                     <span>●</span>
                     <span>THE CINEMATIC JOURNAL</span>
                   </div>
-                  <h1
-                    id="journal-hero-heading"
+                  <h2
                     className="font-editorial text-4xl sm:text-5xl lg:text-[3.65rem] font-semibold text-[#14100E] tracking-tight leading-[1.06]"
                     style={{ textWrap: 'balance' }}
                   >
                     Stories Behind the Frame.
-                  </h1>
+                  </h2>
                   <p className="text-base sm:text-lg text-[#6B625A] leading-relaxed max-w-xl">
                     An ongoing monograph by cinematographer Anup Rawat exploring the architecture of
                     light, camera movement psychology, optical character, and the quiet technical

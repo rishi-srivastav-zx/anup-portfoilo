@@ -137,8 +137,8 @@ export default function BottomNav() {
 
         // Hash navigation (e.g. #home, #about)
         if (pathname !== "/") {
-            // If on /blog or another page, navigate back to home page with target hash
-            window.location.href = `/${href}`;
+            // If on /blog or another page, navigate back to home page (root / for #home)
+            window.location.href = href === "#home" ? "/" : `/${href}`;
             return;
         }
 
@@ -177,7 +177,7 @@ export default function BottomNav() {
         }
 
         try {
-            window.history.replaceState(null, '', href);
+            window.history.replaceState(null, '', targetId === 'home' ? '/' : href);
         } catch {
             // Ignore if history state update not allowed in iframe
         }

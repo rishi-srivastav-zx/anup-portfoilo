@@ -3,14 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import DeveloperCredit from '@/components/common/DeveloperCredit';
-import { BLOG_CATEGORIES, BlogCategory } from '../data/articles';
 
 interface FooterProps {
   onNavigate?: (path: string) => void;
-  onSelectCategory?: (category: BlogCategory) => void;
+  onSelectCategory?: (category: string) => void;
+  categories?: string[];
 }
 
-export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
+export default function Footer({ onNavigate, onSelectCategory, categories }: FooterProps) {
   const router = useRouter();
 
   const handleNavigate = (path: string) => {
@@ -18,8 +18,12 @@ export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
       onNavigate(path);
       return;
     }
-    if (path === '/' || path === '/home' || path.startsWith('/#')) {
-      window.location.href = path === '/' ? '/#home' : path;
+    if (path === '/' || path === '/home' || path === '/#home') {
+      window.location.href = '/';
+      return;
+    }
+    if (path.startsWith('/#')) {
+      window.location.href = path;
       return;
     }
     if (path === '/about' || path === '/work' || path === '/visuals' || path === '/contact') {
@@ -34,7 +38,7 @@ export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
     handleNavigate(path);
   };
 
-  const handleCategoryClick = (e: React.MouseEvent<HTMLAnchorElement>, category: BlogCategory) => {
+  const handleCategoryClick = (e: React.MouseEvent<HTMLAnchorElement>, category: string) => {
     e.preventDefault();
     if (onSelectCategory) {
       onSelectCategory(category);
@@ -42,6 +46,10 @@ export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
       handleNavigate(`/blog?category=${encodeURIComponent(category)}`);
     }
   };
+
+  const activeCategories = Array.isArray(categories)
+    ? categories.filter(Boolean)
+    : [];
 
   return (
     <footer className="border-t border-[#14100E]/15 bg-[#E6DDD2] text-[#14100E]">
@@ -78,8 +86,8 @@ export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
             <ul className="space-y-2 text-sm">
               <li>
                 <a
-                  href="/#home"
-                  onClick={(e) => handleLink(e, '/#home')}
+                  href="/"
+                  onClick={(e) => handleLink(e, '/')}
                   className="text-[#6B625A] hover:text-[#012CEB] transition-colors"
                 >
                   Home
@@ -130,17 +138,28 @@ export default function Footer({ onNavigate, onSelectCategory }: FooterProps) {
               Journal Topics
             </h2>
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-              {BLOG_CATEGORIES.map((category) => (
-                <li key={category}>
-                  <a
-                    href={`/blog?category=${encodeURIComponent(category)}`}
-                    onClick={(e) => handleCategoryClick(e, category)}
+              {activeCategories.length > 0 ? (
+                activeCategories.map((category) => (
+                  <li key={category}>
+                    <a
+                      href={`/blog?category=${encodeURIComponent(category)}`}
+                      onClick={(e) => handleCategoryClick(e, category)}
+                      className="text-[#6B625A] hover:text-[#012CEB] transition-colors"
+                    >
+                      {category}
+                    </a>
+                  </li>
+                ))
+              ) : (
+                <li>
+                  <Link
+                    href="/blog"
                     className="text-[#6B625A] hover:text-[#012CEB] transition-colors"
                   >
-                    {category}
-                  </a>
+                    All Journal Entries
+                  </Link>
                 </li>
-              ))}
+              )}
             </ul>
           </div>
         </div>

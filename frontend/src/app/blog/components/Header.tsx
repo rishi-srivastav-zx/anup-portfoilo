@@ -80,8 +80,12 @@ export default function Header({ onNavigate }: HeaderProps) {
       return;
     }
 
-    if (path === '/' || path === '/home' || path.startsWith('/#')) {
-      window.location.href = path === '/' ? '/#home' : path;
+    if (path === '/' || path === '/home' || path === '/#home') {
+      window.location.href = '/';
+      return;
+    }
+    if (path.startsWith('/#')) {
+      window.location.href = path;
       return;
     }
     if (path === '/about' || path === '/work' || path === '/visuals' || path === '/contact') {
@@ -143,8 +147,8 @@ export default function Header({ onNavigate }: HeaderProps) {
         {/* Zone 3: Primary Action */}
         <div className="flex items-center gap-3 shrink-0">
           <a
-            href="/contact"
-            onClick={(e) => handleLinkClick(e, '/contact')}
+            href="/#contact"
+            onClick={(e) => handleLinkClick(e, '/#contact')}
             className="inline-flex items-center justify-center px-3 sm:px-4 py-1.5 sm:py-2 text-[10px] sm:text-xs font-['DM_Mono'] font-bold text-[#F4EFE6] bg-[#14100E] hover:bg-[#012CEB] transition-all duration-150 uppercase tracking-wider rounded-md shadow-[2px_2px_0_#14100E] active:translate-x-[1px] active:translate-y-[1px] whitespace-nowrap"
           >
             Project Enquiry ↗
