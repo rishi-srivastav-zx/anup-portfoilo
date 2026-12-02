@@ -1,18 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import CinematicFooter from '@/components/legal/CinematicFooter';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
 
-const siteUrl = (
-  process.env.NEXT_PUBLIC_PRODUCTION_URL ||
-  (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL?.includes('localhost')
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : null) ||
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  'https://anuprawat.com'
-).replace(/\/+$/, '');
+const siteUrl = getProductionSiteUrl();
 
 export const metadata: Metadata = {
-  title: 'Terms and Conditions | Anup Rawat — Cinematographer & Filmmaker',
+  title: 'Terms and Conditions — Cinematographer & Filmmaker',
   description:
     'Terms and conditions governing portfolio viewing, commercial film and photography enquiries, IP rights, and creative services by Anup Rawat.',
   alternates: {

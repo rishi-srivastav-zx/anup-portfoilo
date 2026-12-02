@@ -9,6 +9,53 @@ import {
   fetchDynamicArticles,
   fetchDynamicArticleBySlug,
 } from '../data/articles';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
+
+function resolveSafeArticleCanonical(article: BlogArticle, siteUrl: string): string {
+  const fallback = `${siteUrl}/blog/${article.slug}`;
+  const candidate = (article.canonicalUrl || '').trim();
+  if (!candidate) return fallback;
+  try {
+    const parsedCandidate = new URL(candidate, siteUrl);
+    const parsedSite = new URL(siteUrl);
+    if (
+      parsedCandidate.origin === parsedSite.origin &&
+      parsedCandidate.pathname.startsWith('/blog/') &&
+      parsedCandidate.pathname !== '/blog/'
+    ) {
+      return `${parsedSite.origin}${parsedCandidate.pathname}`;
+    }
+  } catch {
+    // Fall back to canonical slug URL
+  }
+  return fallback;
+}
+
+function stripBrandSuffix(rawTitle: string): string {
+  return rawTitle.replace(/\s*[|—–-]\s*Anup Rawat\s*$/i, '').trim() || rawTitle;
+}
+
+function computeArticleWordCount(article: BlogArticle): number | undefined {
+  const parts: string[] = [];
+  if (Array.isArray(article.introduction)) parts.push(...article.introduction);
+  if (article.content) parts.push(article.content.replace(/<[^>]+>/g, ' '));
+  if (Array.isArray(article.sections)) {
+    for (const sec of article.sections) {
+      if (sec.heading) parts.push(sec.heading);
+      if (Array.isArray(sec.paragraphs)) parts.push(...sec.paragraphs);
+      if (Array.isArray(sec.subSections)) {
+        for (const sub of sec.subSections) {
+          if (sub.title) parts.push(sub.title);
+          if (Array.isArray(sub.paragraphs)) parts.push(...sub.paragraphs);
+        }
+      }
+    }
+  }
+  const text = parts.join(' ').trim();
+  if (!text) return undefined;
+  const count = text.split(/\s+/).filter(Boolean).length;
+  return count > 0 ? count : undefined;
+}
 
 // Request-scoped memoization: prevents duplicate fetch between generateMetadata and BlogPostPage
 const getArticleBySlug = cache(async (slug: string) => {
@@ -19,6 +66,7 @@ interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamic = 'force-dynamic';
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
@@ -35,11 +83,7 @@ export async function generateMetadata({
   const decodedSlug = decodeURIComponent(slug);
   const article = await getArticleBySlug(decodedSlug);
 
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    'https://anuprawat.com'
-  ).replace(/\/+$/, '');
+  const siteUrl = getProductionSiteUrl();
 
   if (!article) {
     return {
@@ -52,11 +96,9 @@ export async function generateMetadata({
     };
   }
 
-  const title = article.seoTitle || `${article.title} — Anup Rawat`;
+  const title = stripBrandSuffix(article.seoTitle || article.title);
   const description = article.seoDescription || article.excerpt;
-  const canonical = article.canonicalUrl?.startsWith('http')
-    ? article.canonicalUrl
-    : `${siteUrl}/blog/${article.slug}`;
+  const canonical = resolveSafeArticleCanonical(article, siteUrl);
 
   const resolvedImageUrl = article.featuredImage?.startsWith('http')
     ? article.featuredImage
@@ -121,23 +163,20 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const decodedSlug = decodeURIComponent(slug);
   const article = await getArticleBySlug(decodedSlug);
 
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    'https://anuprawat.com'
-  ).replace(/\/+$/, '');
+  if (!article) {
+    notFound();
+  }
 
-  const canonical = article?.canonicalUrl?.startsWith('http')
-    ? article.canonicalUrl
-    : `${siteUrl}/blog/${decodedSlug}`;
+  const siteUrl = getProductionSiteUrl();
+  const canonical = resolveSafeArticleCanonical(article, siteUrl);
+  const wordCount = computeArticleWordCount(article);
 
-  const fullImageUrl = article?.featuredImage?.startsWith('http')
+  const fullImageUrl = article.featuredImage?.startsWith('http')
     ? article.featuredImage
-    : `${siteUrl}${article?.featuredImage?.startsWith('/') ? '' : '/'}${article?.featuredImage}`;
+    : `${siteUrl}${article.featuredImage?.startsWith('/') ? '' : '/'}${article.featuredImage}`;
 
   // Structured Data Schema for Google Search Rich Results (JSON-LD)
-  const jsonLd = article
-    ? {
+  const jsonLd = {
         '@context': 'https://schema.org',
         '@graph': [
           {
@@ -161,7 +200,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             dateModified: article.updatedAt || article.publishedAt,
             articleSection: article.category,
             keywords: article.seoKeywords || article.tags.join(', '),
-            wordCount: article.readingTime,
+            ...(wordCount ? { wordCount } : {}),
             mainEntityOfPage: {
               '@type': 'WebPage',
               '@id': canonical,
@@ -209,8 +248,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             ],
           },
         ],
-      }
-    : null;
+      };
 
   return (
     <div className="min-h-screen flex flex-col bg-[#E6DDD2] text-[#14100E] font-['DM_Sans'] selection:bg-[#012CEB] selection:text-white">

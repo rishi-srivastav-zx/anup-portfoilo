@@ -144,8 +144,8 @@ export default function BlogSidebar({ onNavigate, className = '' }: BlogSidebarP
             {featuredWorks.map((work) => (
               <a
                 key={work.id}
-                href={`/blog/${work.relatedArticleSlug}`}
-                onClick={(e) => handleLinkClick(e, `/blog/${work.relatedArticleSlug}`)}
+                href="/#work"
+                onClick={(e) => handleLinkClick(e, '/#work')}
                 className="group block border border-[#14100E]/15 hover:border-[#14100E] bg-[#E6DDD2]/60 hover:bg-[#E6DDD2] rounded-xl p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer"
               >
                 {/* Thumbnail Frame */}

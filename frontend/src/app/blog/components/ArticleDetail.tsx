@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
@@ -404,10 +405,28 @@ export default function ArticleDetail({
           </div>
 
           <div className="relative z-10 max-w-[1140px] mx-auto px-5 sm:px-8 space-y-6 sm:space-y-8">
+            {/* Visible Breadcrumb Navigation */}
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs font-mono-tech text-[#6B625A]">
+              <Link href="/" className="hover:text-[#012CEB] transition-colors">
+                Home
+              </Link>
+              <span aria-hidden="true">/</span>
+              <Link href="/blog" className="hover:text-[#012CEB] transition-colors">
+                Blog
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span className="text-[#14100E] font-medium truncate max-w-[260px] sm:max-w-md" aria-current="page">
+                {article.title}
+              </span>
+            </nav>
+
             {/* 1. Metadata Row */}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-mono-tech">
               {/* Category Pill */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDD4C7] border border-[#C5B8A8] text-[#14100E] font-semibold uppercase tracking-wider text-[11px] sm:text-xs shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <Link
+                href={`/blog?category=${encodeURIComponent(article.category)}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DDD4C7] hover:bg-[#D0C4B4] border border-[#C5B8A8] text-[#14100E] font-semibold uppercase tracking-wider text-[11px] sm:text-xs shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors"
+              >
                 {/* Cinema camera icon */}
                 <svg className="w-3.5 h-3.5 text-[#14100E]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <circle cx="7" cy="5" r="2.5" />
@@ -416,7 +435,7 @@ export default function ArticleDetail({
                   <polygon points="16,11 21,8 21,18 16,15" />
                 </svg>
                 <span>{article.category}</span>
-              </div>
+              </Link>
 
               {/* Separator */}
               <span className="text-[#B8ADA0] select-none text-xs hidden sm:inline" aria-hidden="true">|</span>
@@ -718,6 +737,48 @@ export default function ArticleDetail({
               </div>
             </div>
           </section>
+        )}
+
+        {/* Previous / Next Article Navigation */}
+        {(article.prev || article.next) && (
+          <nav
+            aria-label="Article Navigation"
+            className="border-t border-[#14100E]/15 bg-[#E6DDD2] py-10"
+          >
+            <div className="max-w-[1440px] mx-auto px-5 sm:px-8 lg:px-12 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {article.prev ? (
+                <Link
+                  href={`/blog/${article.prev.slug}`}
+                  className="group border-2 border-[#14100E] bg-[#F4EFE6] rounded-xl p-5 shadow-[3px_3px_0_#14100E] hover:-translate-y-0.5 transition-all"
+                >
+                  <span className="text-[11px] font-mono-tech uppercase text-[#6B625A] inline-flex items-center gap-1.5">
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    Previous Article
+                  </span>
+                  <p className="font-editorial text-lg font-semibold text-[#14100E] group-hover:text-[#012CEB] mt-1 transition-colors">
+                    {article.prev.title}
+                  </p>
+                </Link>
+              ) : (
+                <div />
+              )}
+
+              {article.next && (
+                <Link
+                  href={`/blog/${article.next.slug}`}
+                  className="group border-2 border-[#14100E] bg-[#F4EFE6] rounded-xl p-5 shadow-[3px_3px_0_#14100E] hover:-translate-y-0.5 transition-all sm:text-right"
+                >
+                  <span className="text-[11px] font-mono-tech uppercase text-[#6B625A] inline-flex items-center gap-1.5 sm:justify-end">
+                    Next Article
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <p className="font-editorial text-lg font-semibold text-[#14100E] group-hover:text-[#012CEB] mt-1 transition-colors">
+                    {article.next.title}
+                  </p>
+                </Link>
+              )}
+            </div>
+          </nav>
         )}
 
         {/* Contact CTA */}

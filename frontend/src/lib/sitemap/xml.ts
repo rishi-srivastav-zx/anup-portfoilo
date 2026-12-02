@@ -58,12 +58,6 @@ function serializeUrlNode(entry: SitemapEntry): string {
   if (entry.lastmod) {
     lines.push(`    <lastmod>${escapeXml(entry.lastmod)}</lastmod>`);
   }
-  if (entry.changefreq) {
-    lines.push(`    <changefreq>${entry.changefreq}</changefreq>`);
-  }
-  if (typeof entry.priority === 'number') {
-    lines.push(`    <priority>${entry.priority.toFixed(1)}</priority>`);
-  }
   lines.push(`  </url>`);
   return lines.join('\n');
 }

@@ -1,8 +1,6 @@
 export interface SitemapEntry {
   loc: string;
   lastmod?: string;
-  changefreq?: 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
-  priority?: number;
 }
 
 export interface SitemapIndexEntry {
@@ -49,7 +47,7 @@ export function getProductionSiteUrl(): string {
     }
   }
 
-  return 'https://anuprawat.com';
+  return 'https://anuprawatstudio.vercel.app';
 }
 
 /**
@@ -69,25 +67,17 @@ export function getStaticSitemapEntries(siteUrl: string): SitemapEntry[] {
   return [
     {
       loc: `${siteUrl}/`,
-      changefreq: 'weekly',
-      priority: 1.0,
     },
     {
       loc: `${siteUrl}/blog`,
-      changefreq: 'daily',
-      priority: 0.9,
     },
     {
       loc: `${siteUrl}/privacy-policy`,
       lastmod: '2026-11-06T00:00:00.000Z',
-      changefreq: 'yearly',
-      priority: 0.3,
     },
     {
       loc: `${siteUrl}/terms-and-conditions`,
       lastmod: '2026-11-06T00:00:00.000Z',
-      changefreq: 'yearly',
-      priority: 0.3,
     },
   ];
 }

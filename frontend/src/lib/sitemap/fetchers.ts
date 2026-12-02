@@ -131,8 +131,6 @@ export async function fetchAllPublishedBlogEntries(siteUrl: string): Promise<Sit
     entries.push({
       loc,
       ...(lastmod ? { lastmod } : {}),
-      changefreq: 'monthly',
-      priority: record.isFeatured || record.is_featured ? 0.8 : 0.7,
     });
   }
 
@@ -154,7 +152,7 @@ export async function getAllSitemapEntries(siteUrl: string): Promise<SitemapEntr
     .at(-1);
 
   const enrichedStatic = staticEntries.map((entry) =>
-    entry.loc === `${siteUrl}/blog` && latestBlogMod
+    (entry.loc === `${siteUrl}/blog` || entry.loc === `${siteUrl}/`) && latestBlogMod
       ? { ...entry, lastmod: latestBlogMod }
       : entry
   );

@@ -1,5 +1,6 @@
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { getProductionSiteUrl } from "@/lib/sitemap/config";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
@@ -11,11 +12,7 @@ const geistMono = Geist_Mono({
     subsets: ["latin"],
 });
 
-const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    process.env.NEXT_PUBLIC_BASE_URL ||
-    "https://anuprawat.com"
-).replace(/\/+$/, "");
+const siteUrl = getProductionSiteUrl();
 
 export const metadata = {
     metadataBase: new URL(siteUrl),

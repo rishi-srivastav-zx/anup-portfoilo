@@ -7,9 +7,6 @@ export default function robots(): MetadataRoute.Robots {
   const disallowedRoutes = [
     '/dashboard/',
     '/api/',
-    '/login-page',
-    '/login',
-    '/hero-section',
   ];
 
   return {
@@ -19,13 +16,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: '/',
         disallow: disallowedRoutes,
       },
-      {
-        userAgent: ['Googlebot', 'Googlebot-Image', 'Bingbot'],
-        allow: '/',
-        disallow: disallowedRoutes,
-      },
     ],
     sitemap: `${siteUrl}/sitemap.xml`,
-    host: siteUrl,
   };
 }

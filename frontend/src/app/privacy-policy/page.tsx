@@ -1,18 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import CinematicFooter from '@/components/legal/CinematicFooter';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
 
-const siteUrl = (
-  process.env.NEXT_PUBLIC_PRODUCTION_URL ||
-  (process.env.NODE_ENV === 'production' && !process.env.NEXT_PUBLIC_SITE_URL?.includes('localhost')
-    ? process.env.NEXT_PUBLIC_SITE_URL
-    : null) ||
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  'https://anuprawat.com'
-).replace(/\/+$/, '');
+const siteUrl = getProductionSiteUrl();
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | Anup Rawat — Cinematographer & Filmmaker',
+  title: 'Privacy Policy — Cinematographer & Filmmaker',
   description:
     'Privacy Policy for Anup Rawat Cinematography. Explains our client enquiry handling, AI assistant sessions, data retention, and rights under India DPDP Act 2023.',
   alternates: {

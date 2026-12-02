@@ -4,15 +4,12 @@ import Header from './components/Header';
 import Footer from './components/Footer';
 import BlogLanding from './components/BlogLanding';
 import { fetchDynamicArticles } from './data/articles';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
 
-const siteUrl = (
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  process.env.NEXT_PUBLIC_BASE_URL ||
-  'https://anuprawat.com'
-).replace(/\/+$/, '');
+const siteUrl = getProductionSiteUrl();
 
 export const metadata: Metadata = {
-  title: 'The Cinematic Journal — Anup Rawat | Director of Photography',
+  title: 'The Cinematic Journal — Director of Photography',
   description:
     'Essays, field notes, and visual case studies on film lighting architecture, camera movement psychology, cinema optics, and visual storytelling by cinematographer Anup Rawat.',
   keywords: [
@@ -84,9 +81,7 @@ export default async function BlogPage() {
       '@type': 'BlogPosting',
       headline: article.title,
       description: article.seoDescription || article.excerpt,
-      url: article.canonicalUrl?.startsWith('http')
-        ? article.canonicalUrl
-        : `${siteUrl}/blog/${article.slug}`,
+      url: `${siteUrl}/blog/${article.slug}`,
       datePublished: article.publishedAt,
       dateModified: article.updatedAt || article.publishedAt,
     })),

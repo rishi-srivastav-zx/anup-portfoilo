@@ -189,7 +189,6 @@ export default function BottomNav() {
     };
 
     if (
-        !isMounted ||
         pathname?.startsWith("/login-page") ||
         pathname?.startsWith("/dashboard")
     )

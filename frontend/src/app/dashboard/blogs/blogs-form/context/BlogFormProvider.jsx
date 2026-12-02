@@ -10,6 +10,7 @@ import {
   FORM_STEPS,
 } from "../config/blogFormConfig";
 import BlogServices from "@/api/services/blog.services";
+import { getProductionSiteUrl } from "@/lib/sitemap/config";
 
 const BlogFormContext = createContext(null);
 
@@ -713,7 +714,7 @@ export function BlogFormProvider({ children, initialEditId = null }) {
           seoTitle: formData.seoTitle || (formData.title ? `${formData.title} | Anup Rawat` : "Journal | Anup Rawat"),
           seoDescription: formData.seoDescription || formData.excerpt || "",
           seoKeywords: formData.seoKeywords || (formData.tags || []).join(", "),
-          canonicalUrl: formData.canonicalUrl || `https://anuprawat.com/blog/${effectiveSlug}`,
+          canonicalUrl: formData.canonicalUrl || `${getProductionSiteUrl()}/blog/${effectiveSlug}`,
           publishedAt:
             finalStatus === "published"
               ? formData.publishedAt || new Date().toISOString().split("T")[0]
