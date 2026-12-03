@@ -152,10 +152,17 @@ export const blogRepository = {
             conditions.push(sql.replace("?", `$${params.length}`));
         };
 
-        if (status && status !== "all") add("b.status = ?", status);
+        if (status && status !== "all") {
+            add("b.status = ?", status);
+            if (status === "published") {
+                conditions.push(
+                    `NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = b.id AND q.status IN ('pending', 'processing', 'failed'))`
+                );
+            }
+        }
         if (excludeQueued) {
             conditions.push(
-                `(b.status = 'published' OR NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = b.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled')))`
+                `NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = b.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled'))`
             );
         }
         if (category) add("b.category = ?", category);
@@ -300,7 +307,7 @@ export const blogRepository = {
 
     async getStats(client = pool, { excludeQueued = false } = {}) {
         const whereSql = excludeQueued
-            ? `WHERE (status = 'published' OR NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = blogs.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled')))`
+            ? `WHERE NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = blogs.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled'))`
             : "";
         const res = await client.query(
             `SELECT

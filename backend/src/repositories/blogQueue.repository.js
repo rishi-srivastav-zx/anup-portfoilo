@@ -216,7 +216,7 @@ export const blogQueueRepository = {
             params.push(status);
             conditions.push(`q.status = $${params.length}`);
         } else if (excludePublished) {
-            conditions.push(`q.status <> 'published'`);
+            conditions.push(`q.status NOT IN ('published', 'cancelled')`);
         }
 
         if (search && search.trim()) {
@@ -359,6 +359,19 @@ export const blogQueueRepository = {
         );
 
         await client.query(
+            `UPDATE blogs
+             SET status = 'draft',
+                 published_at = NULL,
+                 updated_at = NOW()
+             WHERE id = $1
+               AND NOT EXISTS (
+                   SELECT 1 FROM blog_publish_queue q2
+                   WHERE q2.blog_id = $1 AND q2.status = 'published'
+               )`,
+            [queueItem.blog_id]
+        );
+
+        await client.query(
             `INSERT INTO blog_publish_logs (
                 queue_id, blog_id, attempt_number, status, message, user_id
             ) VALUES (
@@ -416,6 +429,19 @@ export const blogQueueRepository = {
              WHERE id = $1
              RETURNING *`,
             [queueId, retryTime]
+        );
+
+        await client.query(
+            `UPDATE blogs
+             SET status = 'draft',
+                 published_at = NULL,
+                 updated_at = NOW()
+             WHERE id = $1
+               AND NOT EXISTS (
+                   SELECT 1 FROM blog_publish_queue q2
+                   WHERE q2.blog_id = $1 AND q2.status = 'published'
+               )`,
+            [queueItem.blog_id]
         );
 
         await client.query(
@@ -731,6 +757,27 @@ export const blogQueueRepository = {
             limit,
             isReached: count >= limit,
         };
+    },
+
+    /**
+     * Marks any non-published queue entries as published when a blog is published directly.
+     */
+    async markBlogsQueuePublished(blogIds, client = pool) {
+        const ids = Array.isArray(blogIds) ? blogIds.filter(Boolean) : [blogIds].filter(Boolean);
+        if (ids.length === 0) return 0;
+        const res = await client.query(
+            `UPDATE blog_publish_queue
+             SET status = 'published',
+                 published_at = COALESCE(published_at, NOW()),
+                 locked_at = NULL,
+                 lock_token = NULL,
+                 last_error = NULL,
+                 updated_at = NOW()
+             WHERE blog_id = ANY($1::uuid[])
+               AND status IN ('pending', 'processing', 'failed', 'cancelled')`,
+            [ids]
+        );
+        return res.rowCount;
     },
 
     /**

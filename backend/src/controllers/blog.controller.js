@@ -1,4 +1,5 @@
 import { blogRepository } from "../repositories/blog.repository.js";
+import { blogQueueRepository } from "../repositories/blogQueue.repository.js";
 import imageService from "../modules/image.service.js";
 import { recordCacheStatus } from "../utils/performanceTracker.js";
 
@@ -552,6 +553,9 @@ export const blogController = {
             cleanupInBackground(uploaded?.fileId); // rollback
             throw e;
         }
+        if (updated?.status === "published") {
+            await blogQueueRepository.markBlogsQueuePublished(updated.id);
+        }
         invalidateCache();
 
         // update success hone ke baad hi purani file delete (background me)
@@ -578,6 +582,9 @@ export const blogController = {
             patch.publishedAt = new Date();
 
         const updated = await blogRepository.update(existing.id, patch);
+        if (status === "published") {
+            await blogQueueRepository.markBlogsQueuePublished(existing.id);
+        }
         invalidateCache();
         res.status(200).json({
             success: true,
@@ -616,6 +623,9 @@ export const blogController = {
             return fail(res, 422, `status: ${STATUSES.join(" | ")}`);
 
         const count = await blogRepository.bulkUpdateStatus(ids, status);
+        if (status === "published") {
+            await blogQueueRepository.markBlogsQueuePublished(ids);
+        }
         invalidateCache();
         res.status(200).json({
             success: true,

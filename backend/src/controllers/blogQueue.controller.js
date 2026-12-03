@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { blogQueueRepository } from "../repositories/blogQueue.repository.js";
 import { blogPublishingService } from "../services/blogPublishing.service.js";
 import { blogSchedulerService } from "../services/blogScheduler.service.js";
+import { invalidateBlogCache } from "./blog.controller.js";
 import { schedulerWorker } from "../workers/blogSchedulerWorker.js";
 import { env } from "../config/env.js";
 import { redactSensitiveData } from "../utils/htmlSanitizer.js";
@@ -193,6 +194,7 @@ export const blogQueueController = {
                 reason || "Cancelled by administrator",
                 req.user?.id || null
             );
+            invalidateBlogCache();
 
             return res.status(200).json({
                 success: true,
@@ -248,6 +250,7 @@ export const blogQueueController = {
                 undefined,
                 { allowCancelled: true }
             );
+            invalidateBlogCache();
 
             return res.status(200).json({
                 success: true,
