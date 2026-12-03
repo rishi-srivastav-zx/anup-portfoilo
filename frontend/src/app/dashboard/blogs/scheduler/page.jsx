@@ -197,6 +197,7 @@ export default function BlogSchedulerDashboardPage() {
     try {
       const res = await BlogServices.cancelQueueItem(queueId);
       showToast(res.message || "Scheduled publication cancelled.", "info");
+      broadcastBlogChange();
       await handleRefreshAll();
     } catch (err) {
       showToast(err.response?.data?.message || err.message || "Failed to cancel queue slot", "error");
@@ -209,6 +210,7 @@ export default function BlogSchedulerDashboardPage() {
     try {
       const res = await BlogServices.deleteQueueItem(queueId);
       showToast(res.message || "Queue item deleted.", "success");
+      broadcastBlogChange();
       await handleRefreshAll();
     } catch (err) {
       showToast(err.response?.data?.message || err.message || "Failed to delete queue item", "error");
@@ -221,6 +223,7 @@ export default function BlogSchedulerDashboardPage() {
     try {
       const res = await BlogServices.retryQueueItem(queueId);
       showToast(res.message || "Job reset to pending for retry.", "success");
+      broadcastBlogChange();
       await handleRefreshAll();
     } catch (err) {
       showToast(err.response?.data?.message || err.message || "Failed to retry job", "error");
