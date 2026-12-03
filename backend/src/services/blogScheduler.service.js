@@ -18,6 +18,16 @@ export const blogSchedulerService = {
     async executeTick({ triggeredBy = "cron" } = {}) {
         const tickStart = Date.now();
 
+        // 0. Reversible environment-level kill-switch for temporary cron suspension
+        if (process.env.BLOG_CRON_DISABLED === "true") {
+            console.log("[blogSchedulerService] Tick skipped: BLOG_CRON_DISABLED=true.");
+            return {
+                executed: false,
+                reason: "cron_temporarily_disabled",
+                message: "Automatic cron publishing is temporarily disabled via environment configuration.",
+            };
+        }
+
         // 1. Fetch current scheduler configuration
         const settings = await blogQueueRepository.getSettings();
         if (!settings) {

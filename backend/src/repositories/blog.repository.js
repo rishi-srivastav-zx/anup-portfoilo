@@ -159,6 +159,8 @@ export const blogRepository = {
                     `NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = b.id AND q.status IN ('pending', 'processing', 'failed'))`
                 );
             }
+        } else if (excludeQueued) {
+            conditions.push(`b.status = 'published'`);
         }
         if (excludeQueued) {
             conditions.push(
