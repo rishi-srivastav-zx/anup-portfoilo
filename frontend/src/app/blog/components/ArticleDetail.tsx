@@ -221,10 +221,11 @@ export default function ArticleDetail({
 
     if (article.featuredImage) {
       const type = resolveMediaType(null, article.featuredImage);
+      const featuredCaption = article.featuredImageAlt?.trim() || undefined;
       items.push({
         url: article.featuredImage,
-        alt: article.featuredImageAlt || article.title,
-        caption: article.featuredImageAlt,
+        alt: featuredCaption || article.title,
+        caption: featuredCaption,
         type,
       });
       seen.add(article.featuredImage);
@@ -241,10 +242,12 @@ export default function ArticleDetail({
       if (url && !seen.has(url)) {
         seen.add(url);
         const type = resolveMediaType(img, url);
+        const savedCaption =
+          (typeof img === 'object' ? img?.caption || img?.alt : '')?.trim() || undefined;
         items.push({
           url,
-          alt: img?.alt || img?.name || `${article.title} - Media ${idx + 1}`,
-          caption: img?.caption || img?.name,
+          alt: savedCaption || article.featuredImageAlt?.trim() || `${article.title} - Media ${idx + 1}`,
+          caption: savedCaption,
           width: img?.width,
           height: img?.height,
           type,

@@ -96,6 +96,7 @@ export default function BlogSchedulerDashboardPage() {
         page,
         limit: 20,
         status: status !== "all" ? status : undefined,
+        excludePublished: status === "all" ? "true" : undefined,
         search: search.trim() ? search.trim() : undefined,
       };
 
@@ -175,9 +176,12 @@ export default function BlogSchedulerDashboardPage() {
     return () => clearTimeout(timer);
   }, [queueSearch, queueStatus]);
 
-  // Action: Manual Publish
-  const handleManualPublish = async (queueId) => {
+  // Action: Manual Publish (also supports failed/cancelled items by re-queueing first)
+  const handleManualPublish = async (queueId, itemStatus = "pending") => {
     try {
+      if (itemStatus === "cancelled" || itemStatus === "failed") {
+        await BlogServices.retryQueueItem(queueId);
+      }
       const res = await BlogServices.manualPublishQueueItem(queueId);
       showToast(res.message || "Article published live successfully!", "success");
       broadcastBlogChange();

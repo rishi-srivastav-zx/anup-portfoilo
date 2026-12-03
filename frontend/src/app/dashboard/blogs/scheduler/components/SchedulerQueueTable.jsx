@@ -48,10 +48,9 @@ export default function SchedulerQueueTable({
   const [isActionLoading, setIsActionLoading] = useState(false);
 
   const statuses = [
-    { id: "all", label: "ALL STATUSES" },
+    { id: "all", label: "ALL QUEUED" },
     { id: "pending", label: "PENDING" },
     { id: "processing", label: "PROCESSING" },
-    { id: "published", label: "PUBLISHED" },
     { id: "failed", label: "FAILED" },
     { id: "cancelled", label: "CANCELLED" },
   ];
@@ -63,7 +62,7 @@ export default function SchedulerQueueTable({
       const { type, item } = activeModal;
       const targetId = item.queueId || item.id;
       if (type === "publish") {
-        await onManualPublish(targetId);
+        await onManualPublish(targetId, item.status);
       } else if (type === "cancel") {
         await onCancelItem(targetId);
       } else if (type === "delete") {
@@ -225,6 +224,7 @@ export default function SchedulerQueueTable({
                 const rowId = row.queueId || row.id;
                 const isPending = row.status === "pending";
                 const isFailed = row.status === "failed";
+                const isCancelled = row.status === "cancelled";
                 const isPublished = row.status === "published";
 
                 return (
@@ -324,23 +324,27 @@ export default function SchedulerQueueTable({
                       {row.publishedAt || row.published_at ? (
                         <div className="text-emerald-800 font-bold">
                           Published:{" "}
-                          {new Date(row.publishedAt || row.published_at).toLocaleString([], {
+                          {new Date(row.publishedAt || row.published_at).toLocaleString("en-IN", {
+                            timeZone: "Asia/Kolkata",
                             month: "short",
                             day: "numeric",
                             hour: "numeric",
                             minute: "2-digit",
+                            hour12: true,
                           })}
                         </div>
                       ) : row.scheduledAt || row.scheduled_at ? (
                         <div>
                           <span className="text-[#14100E] font-bold block">
-                            {new Date(row.scheduledAt || row.scheduled_at).toLocaleDateString([], {
+                            {new Date(row.scheduledAt || row.scheduled_at).toLocaleDateString("en-IN", {
+                              timeZone: "Asia/Kolkata",
                               month: "short",
                               day: "numeric",
                             })}
                           </span>
                           <span className="text-[10px] text-[#6B625A]">
-                            {new Date(row.scheduledAt || row.scheduled_at).toLocaleTimeString([], {
+                            {new Date(row.scheduledAt || row.scheduled_at).toLocaleTimeString("en-IN", {
+                              timeZone: "Asia/Kolkata",
                               hour: "numeric",
                               minute: "2-digit",
                               hour12: true,
@@ -373,8 +377,8 @@ export default function SchedulerQueueTable({
                     {/* Action Buttons */}
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                        {/* Manual Publish Action */}
-                        {isPending && (
+                        {/* Manual Publish Action (available for pending, failed, and cancelled items) */}
+                        {(isPending || isFailed || isCancelled) && (
                           <button
                             type="button"
                             onClick={() =>
@@ -383,7 +387,7 @@ export default function SchedulerQueueTable({
                                 item: row,
                                 title: `Publish "${row.title}" Now?`,
                                 message:
-                                  "This executes real transactional publication immediately. The blog will be marked 'published', the next automated slot will advance by 360m, and public cache will invalidate instantly.",
+                                  "This executes real transactional publication immediately. The blog will be marked 'published', moved to All Articles, and public cache will invalidate instantly.",
                                 confirmLabel: "Publish Now",
                                 variant: "primary",
                               })
@@ -395,23 +399,26 @@ export default function SchedulerQueueTable({
                           </button>
                         )}
 
-                        {/* Retry Failed Action */}
-                        {isFailed && (
+                        {/* Retry Failed / Re-queue Cancelled Action */}
+                        {(isFailed || isCancelled) && (
                           <button
                             type="button"
                             onClick={() =>
                               setActiveModal({
                                 type: "retry",
                                 item: row,
-                                title: `Retry Job "${row.title}"?`,
-                                message:
-                                  "This will reset the queue item status to 'pending', clear the lock token, and schedule an immediate retry slot.",
-                                confirmLabel: "Retry Job",
+                                title: isCancelled
+                                  ? `Queue "${row.title}" Again?`
+                                  : `Retry Job "${row.title}"?`,
+                                message: isCancelled
+                                  ? "This will move the cancelled article back to 'pending' in the publishing queue so it can be published automatically."
+                                  : "This will reset the queue item status to 'pending', clear the lock token, and schedule an immediate retry slot.",
+                                confirmLabel: isCancelled ? "Queue Again" : "Retry Job",
                                 variant: "warning",
                               })
                             }
                             className="p-1.5 rounded-lg border border-amber-600/30 bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white transition-colors"
-                            title="Retry failed job"
+                            title={isCancelled ? "Queue again" : "Retry failed job"}
                           >
                             <RotateCw className="w-3.5 h-3.5" />
                           </button>

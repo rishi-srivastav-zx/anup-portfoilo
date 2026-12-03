@@ -67,6 +67,7 @@ export const blogQueueController = {
                 limit = 50,
                 sortBy = "scheduledAt",
                 order = "ASC",
+                excludePublished = "false",
             } = req.query;
 
             // Bounded pagination: limit max 100, page min 1
@@ -80,6 +81,7 @@ export const blogQueueController = {
                 limit: boundedLimit,
                 sortBy,
                 order,
+                excludePublished: excludePublished === "true",
             });
 
             return res.status(200).json({
@@ -242,12 +244,14 @@ export const blogQueueController = {
             const retried = await blogQueueRepository.retryFailedItem(
                 id,
                 nextAttemptAt || null,
-                req.user?.id || null
+                req.user?.id || null,
+                undefined,
+                { allowCancelled: true }
             );
 
             return res.status(200).json({
                 success: true,
-                message: "Failed queue item reset to pending for retry.",
+                message: "Queue item reset to pending in the publishing queue.",
                 data: retried,
             });
         } catch (err) {
@@ -393,18 +397,23 @@ export const blogQueueController = {
             const isAdmin = req.user?.role === "admin";
 
             if (!isCronSecretValid && !isAdmin) {
+                console.warn("[BLOG-CRON] Unauthorized cron trigger attempt rejected.");
                 return fail(res, 401, "Unauthorized cron trigger. Invalid cron secret or authentication.");
             }
 
-            const result = await blogSchedulerService.executeTick({
-                triggeredBy: isCronSecretValid ? "external_cron" : "manual_cron_trigger",
-            });
+            const triggeredBy = isCronSecretValid ? "external_cron" : "manual_cron_trigger";
+            const result = await blogSchedulerService.executeTick({ triggeredBy });
+
+            console.log(
+                `[BLOG-CRON] Tick completed (triggeredBy=${triggeredBy}, executed=${result.executed}, reason=${result.reason || "ok"}, queueId=${result.queueId || "none"})`
+            );
 
             return res.status(200).json({
                 success: true,
                 ...result,
             });
         } catch (err) {
+            console.error("[BLOG-CRON] Cron trigger execution error:", err.message);
             return fail(res, 500, safeErrorMessage(err, "Failed to execute cron trigger tick."));
         }
     },

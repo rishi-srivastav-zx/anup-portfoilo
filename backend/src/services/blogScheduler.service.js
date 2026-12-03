@@ -30,6 +30,7 @@ export const blogSchedulerService = {
 
         // 2. Eligibility Check: Master enable/disable
         if (!settings.enabled) {
+            console.log("[blogSchedulerService] Tick skipped: scheduler is disabled/paused.");
             return {
                 executed: false,
                 reason: "scheduler_disabled",
@@ -37,24 +38,18 @@ export const blogSchedulerService = {
             };
         }
 
-        // 3. Eligibility Check: Next publish interval due
-        const now = new Date();
-        if (settings.next_publish_at && new Date(settings.next_publish_at) > now) {
-            return {
-                executed: false,
-                reason: "not_due",
-                message: `Scheduler interval not yet due. Next execution window: ${settings.next_publish_at.toISOString()}`,
-                nextPublishAt: settings.next_publish_at,
-            };
-        }
-
-        // 4. Eligibility Check: Daily publishing limit in configured timezone
+        // 3. Eligibility Check: Daily publishing limit in configured timezone
+        // Individual queue item readiness is determined by each row's scheduled_at <= NOW()
+        // and next_attempt_at <= NOW() in claimNextEligibleJob().
         const dailyCheck = await blogQueueRepository.checkDailyPublishLimit(
             settings.timezone || "Asia/Kolkata",
             settings.daily_publish_limit || 10
         );
 
         if (dailyCheck.isReached) {
+            console.log(
+                `[blogSchedulerService] Tick skipped: daily limit reached (${dailyCheck.publishedToday}/${dailyCheck.limit}).`
+            );
             return {
                 executed: false,
                 reason: "daily_limit_reached",

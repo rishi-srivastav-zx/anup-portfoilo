@@ -133,9 +133,11 @@ export default function BlogDashboardView() {
           queryParams.noCache = true;
         }
 
+        queryParams.excludeQueued = "true";
+
         const [blogsRes, statsRes] = await Promise.allSettled([
           BlogServices.getBlogs(queryParams),
-          BlogServices.getStats(),
+          BlogServices.getStats({ excludeQueued: "true" }),
         ]);
 
         if (blogsRes.status === "fulfilled" && blogsRes.value?.success) {
@@ -220,7 +222,7 @@ export default function BlogDashboardView() {
         broadcastBlogChange();
         showFeedback(`Article status updated to ${nextStatus.toUpperCase()} via API.`, "success");
         // Refresh stats
-        const sRes = await BlogServices.getStats().catch(() => null);
+        const sRes = await BlogServices.getStats({ excludeQueued: "true" }).catch(() => null);
         if (sRes?.success) setStatsData(sRes.data);
       } catch (err) {
         console.error("API updateStatus failed:", err);
@@ -284,7 +286,7 @@ export default function BlogDashboardView() {
             : "Featured lead status removed.",
           "success"
         );
-        const sRes = await BlogServices.getStats().catch(() => null);
+        const sRes = await BlogServices.getStats({ excludeQueued: "true" }).catch(() => null);
         if (sRes?.success) setStatsData(sRes.data);
       } catch (err) {
         console.error("API toggleFeatured failed:", err);

@@ -228,10 +228,20 @@ router.get(
     blogQueueController.getWorkerHealth
 );
 
-// POST /api/blogs/scheduler/cron-trigger AND /api/blogs/scheduler/worker/tick
-// (External cron webhook for serverless/cron setups and internal ticks)
+// GET & POST /api/blogs/scheduler/cron-trigger AND /api/blogs/scheduler/worker/tick
+// (Vercel Cron sends GET with Authorization: Bearer <CRON_SECRET>; external crons/admin UI may send POST)
+router.get(
+    "/scheduler/cron-trigger",
+    optionalAuth,
+    blogQueueController.triggerCron
+);
 router.post(
     "/scheduler/cron-trigger",
+    optionalAuth,
+    blogQueueController.triggerCron
+);
+router.get(
+    "/scheduler/worker/tick",
     optionalAuth,
     blogQueueController.triggerCron
 );

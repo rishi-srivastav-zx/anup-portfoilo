@@ -207,7 +207,7 @@ export const blogQueueRepository = {
     /**
      * Lists queue jobs with pagination, status filter, and title/slug search.
      */
-    async listQueue({ status, search, page = 1, limit = 50, sortBy = "scheduledAt", order = "ASC" } = {}, client = pool) {
+    async listQueue({ status, search, page = 1, limit = 50, sortBy = "scheduledAt", order = "ASC", excludePublished = false } = {}, client = pool) {
         const offset = Math.max(0, (page - 1) * limit);
         const params = [];
         const conditions = [];
@@ -215,6 +215,8 @@ export const blogQueueRepository = {
         if (status && status !== "all") {
             params.push(status);
             conditions.push(`q.status = $${params.length}`);
+        } else if (excludePublished) {
+            conditions.push(`q.status <> 'published'`);
         }
 
         if (search && search.trim()) {
@@ -371,7 +373,7 @@ export const blogQueueRepository = {
     /**
      * Retries a failed queue item by resetting its status to pending.
      */
-    async retryFailedItem(queueId, nextAttemptAt = null, userId = null, client = pool) {
+    async retryFailedItem(queueId, nextAttemptAt = null, userId = null, client = pool, { allowCancelled = false } = {}) {
         const queueRes = await client.query(
             "SELECT * FROM blog_publish_queue WHERE id = $1 FOR UPDATE",
             [queueId]
@@ -382,7 +384,8 @@ export const blogQueueRepository = {
         }
 
         const queueItem = queueRes.rows[0];
-        if (queueItem.status !== "failed") {
+        const allowedStatuses = allowCancelled ? ["failed", "cancelled"] : ["failed"];
+        if (!allowedStatuses.includes(queueItem.status)) {
             throw new Error(`Only failed queue items can be retried (current status is "${queueItem.status}").`);
         }
 
@@ -719,7 +722,7 @@ export const blogQueueRepository = {
             `SELECT COUNT(*)::int AS count
              FROM blog_publish_queue
              WHERE status = 'published'
-               AND published_at >= (NOW() AT TIME ZONE $1)::date`,
+               AND published_at >= ((NOW() AT TIME ZONE $1)::date)::timestamp AT TIME ZONE $1`,
             [timezone]
         );
         const count = res.rows[0]?.count || 0;

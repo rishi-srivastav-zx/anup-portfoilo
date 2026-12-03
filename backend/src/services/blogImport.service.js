@@ -318,10 +318,15 @@ export const blogImportService = {
         try {
             await client.query("BEGIN");
 
+            let autoSlotIndex = 0;
             for (let idx = 0; idx < recordsToInsert.length; idx++) {
                 const record = recordsToInsert[idx];
-                // Sequential spacing for each blog
-                const scheduledAt = new Date(baseScheduleTime.getTime() + idx * intervalMinutes * 60 * 1000);
+                // Preserve individually provided scheduledAt; otherwise assign sequential interval slots
+                const hasExplicitSchedule =
+                    record.scheduledAt && !Number.isNaN(Date.parse(record.scheduledAt));
+                const scheduledAt = hasExplicitSchedule
+                    ? new Date(record.scheduledAt)
+                    : new Date(baseScheduleTime.getTime() + autoSlotIndex++ * intervalMinutes * 60 * 1000);
 
                 const inserted = await blogQueueRepository.insertBlogAndQueue(
                     {

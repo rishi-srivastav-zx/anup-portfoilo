@@ -141,6 +141,7 @@ export const blogRepository = {
             order,
             limit = 50,
             offset = 0,
+            excludeQueued = false,
         } = {},
         client = pool,
     ) {
@@ -152,6 +153,11 @@ export const blogRepository = {
         };
 
         if (status && status !== "all") add("b.status = ?", status);
+        if (excludeQueued) {
+            conditions.push(
+                `(b.status = 'published' OR NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = b.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled')))`
+            );
+        }
         if (category) add("b.category = ?", category);
         if (tag) add("? = ANY(b.tags)", tag);
         if (isFeatured !== undefined) add("b.is_featured = ?", isFeatured);
@@ -292,14 +298,18 @@ export const blogRepository = {
         return res.rows;
     },
 
-    async getStats(client = pool) {
+    async getStats(client = pool, { excludeQueued = false } = {}) {
+        const whereSql = excludeQueued
+            ? `WHERE (status = 'published' OR NOT EXISTS (SELECT 1 FROM blog_publish_queue q WHERE q.blog_id = blogs.id AND q.status IN ('pending', 'processing', 'failed', 'cancelled')))`
+            : "";
         const res = await client.query(
             `SELECT
                 COUNT(*)::int AS total,
                 COUNT(*) FILTER (WHERE status = 'published')::int AS published,
                 COUNT(*) FILTER (WHERE status = 'draft')::int AS draft,
                 COUNT(*) FILTER (WHERE is_featured)::int AS featured
-             FROM blogs`,
+             FROM blogs
+             ${whereSql}`,
         );
         return res.rows[0];
     },

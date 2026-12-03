@@ -317,7 +317,8 @@ export const blogController = {
             return fail(res, 400, "Invalid status");
 
         const isPublic = !isAdmin(req) && status === "published";
-        const run = () => blogRepository.findAll({ ...q, status });
+        const excludeQueued = isAdmin(req) && req.query.excludeQueued === "true";
+        const run = () => blogRepository.findAll({ ...q, status, excludeQueued });
         const { items, total } = isPublic
             ? await cached(`list:${JSON.stringify(q)}`, run)
             : await run();
@@ -413,10 +414,11 @@ export const blogController = {
 
     // GET /api/blogs/admin/stats
     getStats: handle(async (req, res) => {
+        const excludeQueued = req.query.excludeQueued === "true";
         res.setHeader("Cache-Control", CC_PRIVATE);
         res.status(200).json({
             success: true,
-            data: await blogRepository.getStats(),
+            data: await blogRepository.getStats(undefined, { excludeQueued }),
         });
     }),
 

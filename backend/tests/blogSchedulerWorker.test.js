@@ -74,17 +74,34 @@ describe("Phase 4: Background Cron Worker & Automated Blog Publishing Suite", ()
     });
 
     // -------------------------------------------------------------
-    // Test 2: Publishing Not Due (Interval Window in Future)
+    // Test 2: Individual scheduled_at Eligibility (Future vs Due)
     // -------------------------------------------------------------
-    test("2. Eligibility: Skips execution when next_publish_at is in the future", async () => {
+    test("2. Eligibility: Does not publish before scheduled_at, and ignores global next_publish_at for due items", async () => {
+        await pool.query("UPDATE blog_publish_queue SET status = 'cancelled' WHERE status = 'pending'");
         const futureSlot = new Date(Date.now() + 7200000); // 2 hours in future
-        await blogQueueRepository.updateSettings({ nextPublishAt: futureSlot });
+        await blogQueueRepository.updateSettings({ enabled: true, nextPublishAt: futureSlot, dailyPublishLimit: 10 });
 
-        const result = await blogSchedulerService.executeTick({ triggeredBy: "test" });
-        assert.equal(result.executed, false);
-        assert.equal(result.reason, "not_due");
+        // Future scheduled_at item must NOT publish early
+        const { queue: futureQueue, blog: futureBlog } = await seedDueBlog("Future Scheduled Blog");
+        await pool.query("UPDATE blog_publish_queue SET scheduled_at = $2, next_attempt_at = $2 WHERE id = $1", [futureQueue.id, futureSlot]);
 
-        // Reset nextPublishAt to null (due immediately)
+        const beforeResult = await blogSchedulerService.executeTick({ triggeredBy: "test" });
+        assert.equal(beforeResult.executed, false);
+        assert.equal(beforeResult.reason, "queue_empty");
+
+        // A due item (scheduled_at <= NOW()) MUST publish even if settings.next_publish_at is in the future
+        const { queue: dueQueue, blog: dueBlog } = await seedDueBlog("Due Despite Global NextPublishAt");
+        const dueResult = await blogSchedulerService.executeTick({ triggeredBy: "test" });
+        assert.equal(dueResult.executed, true);
+        assert.equal(dueResult.success, true);
+        assert.equal(dueResult.queueId, dueQueue.id);
+
+        const checkBlog = await pool.query("SELECT status FROM blogs WHERE id = $1", [dueBlog.id]);
+        assert.equal(checkBlog.rows[0].status, "published");
+        const checkFuture = await pool.query("SELECT status FROM blogs WHERE id = $1", [futureBlog.id]);
+        assert.equal(checkFuture.rows[0].status, "draft");
+
+        // Reset nextPublishAt to null
         await blogQueueRepository.updateSettings({ nextPublishAt: null });
     });
 

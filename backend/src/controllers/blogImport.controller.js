@@ -52,6 +52,7 @@ export const blogImportController = {
             const filename = file ? file.originalname : "";
 
             // Parse options
+            const rawInterval = body.publishingIntervalMinutes ?? body.intervalMinutes;
             const rawOptions = {
                 allowPartial:
                     body.allowPartial === true ||
@@ -61,9 +62,10 @@ export const blogImportController = {
                     body.autoDisambiguateSlugs === true ||
                     body.autoDisambiguateSlugs === "true",
                 startPublishAt: body.startPublishAt || req.query.startPublishAt || null,
-                publishingIntervalMinutes: body.publishingIntervalMinutes
-                    ? Number(body.publishingIntervalMinutes)
-                    : undefined,
+                publishingIntervalMinutes:
+                    rawInterval !== undefined && rawInterval !== ""
+                        ? Number(rawInterval)
+                        : undefined,
             };
 
             const optionsValidation = bulkImportOptionsSchema.safeParse(rawOptions);

@@ -47,8 +47,8 @@ export const BlogServices = {
     },
 
     
-    getStats: async () => {
-        const response = await axiosClient.get(ENDPOINTS.BLOGS.STATS);
+    getStats: async (params = {}) => {
+        const response = await axiosClient.get(ENDPOINTS.BLOGS.STATS, { params });
         return response.data;
     },
 

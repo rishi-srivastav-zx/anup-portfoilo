@@ -14,6 +14,11 @@
       "src": "/(.*)",
       "dest": "src/server.js"
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/blogs/scheduler/cron-trigger",
+      "schedule": "* * * * *"
+    }
   ]
 }
-

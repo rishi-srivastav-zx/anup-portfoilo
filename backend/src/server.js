@@ -205,7 +205,8 @@ const PORT = env.PORT || 5000;
 
 app.listen(PORT, () => {
     console.log(`Backend running on http://localhost:${PORT}`);
-    if (env.NODE_ENV !== "test") {
+    // Only start in-process polling worker in persistent non-serverless runtimes
+    if (env.NODE_ENV !== "test" && !process.env.VERCEL) {
         schedulerWorker.start({ intervalMs: 60000 });
     }
 });
