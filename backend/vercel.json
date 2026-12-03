@@ -18,7 +18,7 @@
   "crons": [
     {
       "path": "/api/blogs/scheduler/cron-trigger",
-      "schedule": "* * * * *"
+      "schedule": "0 0 * * *"
     }
   ]
 }
