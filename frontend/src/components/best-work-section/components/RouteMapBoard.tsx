@@ -23,12 +23,12 @@ export const RouteMapBoard: React.FC = () => {
 
         if (isMajor) {
             let name =
-                majorIndex === 0
-                    ? routeBoard.originLabel
-                    : (
-                          projects[majorIndex - 1]?.name ||
-                          `PROJECT ${majorIndex}`
-                      ).toUpperCase();
+                projects.length > 0
+                    ? (
+                          projects[majorIndex]?.name ||
+                          `PROJECT ${majorIndex + 1}`
+                      ).toUpperCase()
+                    : routeBoard.originLabel;
             if (name.includes(" ")) {
                 name = name.replace(" ", "<br/>");
             }

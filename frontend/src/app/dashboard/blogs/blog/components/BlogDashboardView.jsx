@@ -397,7 +397,7 @@ export default function BlogDashboardView() {
           />
 
           {/* Server-Side Pagination Controls */}
-          {pagination.totalPages > 1 && (
+          {pagination.total > 0 && (
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-2xl border-2 border-[#14100E] bg-[#F4EFE6] shadow-[3px_3px_0_#14100E]">
               <div className="text-xs font-mono-tech text-[#6B625A]">
                 Showing{" "}

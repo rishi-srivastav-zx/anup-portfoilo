@@ -200,14 +200,14 @@ export const TransitProvider: React.FC<{
   const dissectScrollLockRef = useRef<((e: Event) => void) | null>(null);
 
   const transitStations = useMemo<TransitStationConfig[]>(() => {
-    const { instructions: _unused, ...originStationData } = activeConfig.originStation;
-    return [
-      originStationData,
-      ...activeConfig.projects.map((project) => ({
+    if (activeConfig.projects.length > 0) {
+      return activeConfig.projects.map((project) => ({
         ...project,
         isOrigin: false,
-      })),
-    ];
+      }));
+    }
+    const { instructions: _unused, ...originStationData } = activeConfig.originStation;
+    return [originStationData];
   }, [activeConfig]);
 
   const ensureMetroAudio = useCallback(async () => {

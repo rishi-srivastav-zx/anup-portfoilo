@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowDown, Search, X, SlidersHorizontal } from 'lucide-react';
 import {
   BLOG_CATEGORIES,
@@ -95,6 +95,8 @@ export default function BlogLanding({
   onSyncFilterParams,
 }: BlogLandingProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlCategoryParam = searchParams ? searchParams.get('category') : null;
   const [allPublished, setAllPublished] = useState<BlogArticle[]>(() => {
     if (initialArticles && initialArticles.length > 0) return initialArticles;
     return getPublishedArticles();
@@ -185,7 +187,9 @@ export default function BlogLanding({
     };
   }, [refreshLatestArticles]);
 
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'All');
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    urlCategoryParam || initialCategory || 'All'
+  );
   const [searchInput, setSearchInput] = useState<string>(initialQuery || '');
   const [debouncedQuery, setDebouncedQuery] = useState<string>(initialQuery || '');
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_VISIBLE_COUNT);
@@ -212,8 +216,8 @@ export default function BlogLanding({
 
   // Sync props when URL changes via browser back/forward or footer category clicks
   useEffect(() => {
-    setSelectedCategory(initialCategory || 'All');
-  }, [initialCategory]);
+    setSelectedCategory(urlCategoryParam || initialCategory || 'All');
+  }, [urlCategoryParam, initialCategory]);
 
   useEffect(() => {
     setSearchInput(initialQuery || '');
@@ -235,15 +239,17 @@ export default function BlogLanding({
     }
   }, [selectedCategory, debouncedQuery, onSyncFilterParams]);
 
-  // Only show categories that actually have published content
+  // Show all categories that actually have published content (including dynamic categories like Photography)
   const activeCategories = useMemo(() => {
     const counts = new Map<string, number>();
     for (const article of allPublished) {
-      counts.set(article.category, (counts.get(article.category) || 0) + 1);
+      if (article.category) {
+        counts.set(article.category, (counts.get(article.category) || 0) + 1);
+      }
     }
-    return BLOG_CATEGORIES.filter((cat) => (counts.get(cat) || 0) > 0).map((cat) => ({
-      name: cat,
-      count: counts.get(cat) || 0,
+    return Array.from(counts.entries()).map(([name, count]) => ({
+      name,
+      count,
     }));
   }, [allPublished]);
 

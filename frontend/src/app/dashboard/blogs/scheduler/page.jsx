@@ -51,7 +51,7 @@ export default function BlogSchedulerDashboardPage() {
 
   // Queue Table State
   const [queueItems, setQueueItems] = useState([]);
-  const [queuePagination, setQueuePagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
+  const [queuePagination, setQueuePagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [queueStatus, setQueueStatus] = useState("all");
   const [queueSearch, setQueueSearch] = useState("");
   const [isQueueLoading, setIsQueueLoading] = useState(false);
@@ -94,7 +94,7 @@ export default function BlogSchedulerDashboardPage() {
     try {
       const params = {
         page,
-        limit: 20,
+        limit: 10,
         status: status !== "all" ? status : undefined,
         excludePublished: status === "all" ? "true" : undefined,
         search: search.trim() ? search.trim() : undefined,
@@ -105,7 +105,7 @@ export default function BlogSchedulerDashboardPage() {
       setQueueItems(data.items || []);
       setQueuePagination({
         page: data.page || page,
-        limit: data.limit || 20,
+        limit: data.limit || 10,
         total: data.total || 0,
         totalPages: data.totalPages || 1,
         hasNext: data.hasNext,

@@ -22,15 +22,18 @@ export const TransitWorld: React.FC = () => {
         id="transit-stations-container"
         className="touch-pan-y absolute inset-0 w-full h-full flex"
       >
-        <InstructionStation />
-        {projects.map((project, dataIdx) => (
-          <ProjectStation
-            key={project.id}
-            project={project}
-            stationIndex={dataIdx + 1}
-            dataIndex={dataIdx}
-          />
-        ))}
+        {projects.length === 0 ? (
+          <InstructionStation />
+        ) : (
+          projects.map((project, dataIdx) => (
+            <ProjectStation
+              key={project.id}
+              project={project}
+              stationIndex={dataIdx}
+              dataIndex={dataIdx}
+            />
+          ))
+        )}
       </div>
     </div>
   );
