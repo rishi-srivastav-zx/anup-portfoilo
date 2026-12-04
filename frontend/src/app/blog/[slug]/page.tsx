@@ -23,7 +23,10 @@ function resolveSafeArticleCanonical(article: BlogArticle, siteUrl: string): str
       parsedCandidate.pathname.startsWith('/blog/') &&
       parsedCandidate.pathname !== '/blog/'
     ) {
-      return `${parsedSite.origin}${parsedCandidate.pathname}`;
+      const normalizedPath = parsedCandidate.pathname.replace(/\/+$/, '');
+      if (normalizedPath && normalizedPath !== '/blog') {
+        return `${parsedSite.origin}${normalizedPath}`;
+      }
     }
   } catch {
     // Fall back to canonical slug URL
@@ -100,9 +103,10 @@ export async function generateMetadata({
   const description = article.seoDescription || article.excerpt;
   const canonical = resolveSafeArticleCanonical(article, siteUrl);
 
-  const resolvedImageUrl = article.featuredImage?.startsWith('http')
-    ? article.featuredImage
-    : `${siteUrl}${article.featuredImage?.startsWith('/') ? '' : '/'}${article.featuredImage}`;
+  const rawImage = article.featuredImage || '/images/ar-logo.png';
+  const resolvedImageUrl = rawImage.startsWith('http')
+    ? rawImage
+    : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
 
   const keywordsArray = article.seoKeywords
     ? article.seoKeywords.split(',').map((k) => k.trim()).filter(Boolean)
@@ -171,9 +175,10 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const canonical = resolveSafeArticleCanonical(article, siteUrl);
   const wordCount = computeArticleWordCount(article);
 
-  const fullImageUrl = article.featuredImage?.startsWith('http')
-    ? article.featuredImage
-    : `${siteUrl}${article.featuredImage?.startsWith('/') ? '' : '/'}${article.featuredImage}`;
+  const rawImage = article.featuredImage || '/images/ar-logo.png';
+  const fullImageUrl = rawImage.startsWith('http')
+    ? rawImage
+    : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
 
   // Structured Data Schema for Google Search Rich Results (JSON-LD)
   const jsonLd = {
@@ -195,6 +200,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
             headline: article.title,
             description: article.seoDescription || article.excerpt,
             url: canonical,
+            inLanguage: 'en-US',
             image: [fullImageUrl],
             datePublished: article.publishedAt,
             dateModified: article.updatedAt || article.publishedAt,

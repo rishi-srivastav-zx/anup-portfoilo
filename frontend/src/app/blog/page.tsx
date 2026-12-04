@@ -80,14 +80,26 @@ export default async function BlogPage() {
       jobTitle: 'Director of Photography & Visual Storyteller',
       url: `${siteUrl}/#about`,
     },
-    blogPost: dynamicArticles.map((article) => ({
-      '@type': 'BlogPosting',
-      headline: article.title,
-      description: article.seoDescription || article.excerpt,
-      url: `${siteUrl}/blog/${article.slug}`,
-      datePublished: article.publishedAt,
-      dateModified: article.updatedAt || article.publishedAt,
-    })),
+    blogPost: dynamicArticles.map((article) => {
+      const rawImg = article.featuredImage || '/images/ar-logo.png';
+      const imgUrl = rawImg.startsWith('http')
+        ? rawImg
+        : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
+      return {
+        '@type': 'BlogPosting',
+        headline: article.title,
+        description: article.seoDescription || article.excerpt,
+        url: `${siteUrl}/blog/${article.slug}`,
+        image: [imgUrl],
+        datePublished: article.publishedAt,
+        dateModified: article.updatedAt || article.publishedAt,
+        author: {
+          '@type': 'Person',
+          name: article.author?.name || 'Anup Rawat',
+          url: `${siteUrl}/#about`,
+        },
+      };
+    }),
   };
 
   return (

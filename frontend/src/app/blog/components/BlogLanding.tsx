@@ -68,7 +68,7 @@ export function formatPublishedWithTime(isoDate: string): string {
   return dateFormatted;
 }
 
-const INITIAL_VISIBLE_COUNT = 6;
+const INITIAL_VISIBLE_COUNT = 50;
 
 function haveArticlesChanged(current: BlogArticle[], fresh: BlogArticle[]): boolean {
   if (current.length !== fresh.length) return true;
@@ -777,13 +777,16 @@ export default function BlogLanding({
               <p className="text-xs font-mono-tech text-[#6B625A]">
                 Showing {displayedGridArticles.length} of {gridArticles.length} archive articles
               </p>
-              <button
-                type="button"
-                onClick={() => setVisibleCount((prev) => prev + 4)}
-                className="min-h-[44px] px-8 py-3 border-2 border-[#14100E] bg-[#F4EFE6] hover:bg-[#14100E] text-[#14100E] hover:text-[#F4EDE4] text-xs font-mono-tech font-semibold rounded-xl shadow-[3px_3px_0_#14100E] transition-all cursor-pointer"
+              <a
+                href={`/blog?show=${visibleCount + 12}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setVisibleCount((prev) => prev + 12);
+                }}
+                className="inline-flex items-center justify-center min-h-[44px] px-8 py-3 border-2 border-[#14100E] bg-[#F4EFE6] hover:bg-[#14100E] text-[#14100E] hover:text-[#F4EDE4] text-xs font-mono-tech font-semibold rounded-xl shadow-[3px_3px_0_#14100E] transition-all cursor-pointer"
               >
                 Load More Journal Entries
-              </button>
+              </a>
             </div>
           )}
         </div>

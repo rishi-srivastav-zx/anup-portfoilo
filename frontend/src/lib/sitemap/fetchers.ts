@@ -3,7 +3,7 @@ import { SitemapEntry, getStaticSitemapEntries, isExcludedPath } from './config'
 import { deduplicateEntries, formatW3cDate } from './xml';
 
 const PAGE_SIZE = 100; // Matches backend blog.controller.js max limit
-const FETCH_TIMEOUT_MS = 4000;
+const FETCH_TIMEOUT_MS = 10000;
 
 interface RawBlogRecord {
   slug?: string;
@@ -86,7 +86,8 @@ function resolveBlogCanonicalUrl(raw: RawBlogRecord, siteUrl: string): string | 
     if (isExcludedPath(parsedCandidate.pathname)) {
       return null;
     }
-    return `${parsedSite.origin}${parsedCandidate.pathname}`;
+    const normalizedPath = parsedCandidate.pathname.replace(/\/+$/, '') || '/';
+    return `${parsedSite.origin}${normalizedPath}`;
   } catch {
     return fallbackUrl;
   }

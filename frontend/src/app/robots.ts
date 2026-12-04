@@ -7,6 +7,9 @@ export default function robots(): MetadataRoute.Robots {
   const disallowedRoutes = [
     '/dashboard/',
     '/api/',
+    '/login',
+    '/login-page',
+    '/hero-section',
   ];
 
   return {

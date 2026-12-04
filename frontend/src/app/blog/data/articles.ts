@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '@/api/utils/baseUrl';
+import { getProductionSiteUrl } from '@/lib/sitemap/config';
 
 export type BlogCategory =
   | 'Cinematography'
@@ -119,10 +120,7 @@ export function getRelatedArticles(
 }
 
 export function normalizeApiBlog(raw: any): BlogArticle {
-  const siteUrl = (
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://anuprawat.com')
-  ).replace(/\/+$/, '');
+  const siteUrl = getProductionSiteUrl();
 
   const cleanSlug = raw.slug || '';
   const canonical =
@@ -226,7 +224,7 @@ export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArtic
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
+    const timeout = setTimeout(() => controller.abort(), 10000);
     const res = await fetch(`${API_BASE_URL}/blogs/${encodeURIComponent(cleanSlug)}`, {
       signal: controller.signal,
       cache: 'no-store',
@@ -270,26 +268,47 @@ export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArtic
  * in `src/lib/sitemap/fetchers.ts`) or pass server-driven `?page=` pagination
  * from `blog/page.tsx`.
  */
-export async function fetchDynamicArticles(limit = 50): Promise<BlogArticle[]> {
+export async function fetchDynamicArticles(limit = 100): Promise<BlogArticle[]> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-    const res = await fetch(`${API_BASE_URL}/blogs?limit=${limit}&status=published`, {
-      signal: controller.signal,
-      cache: 'no-store',
-      headers: {
-        Accept: 'application/json',
-        'Cache-Control': 'no-cache, no-store',
-      },
-    });
-    clearTimeout(timeout);
+    const safeLimit = Math.min(Math.max(1, limit), 100);
+    const fetchPage = async (page: number) => {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        const res = await fetch(
+          `${API_BASE_URL}/blogs?page=${page}&limit=${safeLimit}&status=published`,
+          {
+            signal: controller.signal,
+            cache: 'no-store',
+            headers: {
+              Accept: 'application/json',
+              'Cache-Control': 'no-cache, no-store',
+            },
+          }
+        );
+        if (!res.ok) return null;
+        return await res.json();
+      } finally {
+        clearTimeout(timeout);
+      }
+    };
 
-    if (res.ok) {
-      const json = await res.json();
-      if (json && json.success && Array.isArray(json.data)) {
-        return json.data.map(normalizeApiBlog);
+    const firstJson = await fetchPage(1);
+    if (!firstJson || !firstJson.success || !Array.isArray(firstJson.data)) {
+      return [];
+    }
+
+    const allRows = [...firstJson.data];
+    const totalPages = Math.max(1, firstJson.pagination?.totalPages ?? 1);
+
+    for (let page = 2; page <= totalPages; page++) {
+      const nextJson = await fetchPage(page);
+      if (nextJson && nextJson.success && Array.isArray(nextJson.data)) {
+        allRows.push(...nextJson.data);
       }
     }
+
+    return allRows.map(normalizeApiBlog);
   } catch {
     // Backend offline or error
   }
