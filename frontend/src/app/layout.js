@@ -109,6 +109,11 @@ export default function RootLayout({ children }) {
                     href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Jost:wght@400;500;600&family=Montserrat:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Bebas+Neue&family=Caveat:wght@400;600;700&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Dr+Sugiyama&family=Gloria+Hallelujah&family=Homemade+Apple&family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Kalam:wght@400;700&family=Schoolbell&display=swap"
                     rel="stylesheet"
                 />
+
+                <meta
+                    name="google-site-verification"
+                    content="S5jbX9RAtKuMTJDvgsSL8vvEXyTAz4AF9Ik2BavU0_U"
+                />
             </head>
             <body className="min-h-full flex flex-col font-sans">
                 {/* Google Tag Manager (noscript) */}
