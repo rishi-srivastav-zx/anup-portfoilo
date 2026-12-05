@@ -2,7 +2,16 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { sketchbookService } from "@/api";
-import { MAX_PLATES, MAX_FILE_SIZE_BYTES, ACCEPTED_MIME_TYPES } from "../config/curatedWorksConfig";
+import { convertToWebP } from "@/app/utils/imageConverter";
+import {
+    MAX_PLATES,
+    MAX_FILE_SIZE_BYTES,
+    MAX_DESCRIPTION_WORDS,
+    isVideoFile,
+    isPhotoFile,
+    countWords,
+    clampToMaxWords,
+} from "../config/curatedWorksConfig";
 
 const CuratedWorksContext = createContext(null);
 
@@ -10,6 +19,7 @@ export function CuratedWorksProvider({ children }) {
     const [plates, setPlates] = useState([]);
     const [loading, setLoading] = useState(true);
     const [uploading, setUploading] = useState(false);
+    const [convertingPreview, setConvertingPreview] = useState(false);
     const [errorMsg, setErrorMsg] = useState(null);
     const [successMsg, setSuccessMsg] = useState(null);
 
@@ -25,6 +35,18 @@ export function CuratedWorksProvider({ children }) {
     const [deleting, setDeleting] = useState(false);
 
     const fileInputRef = useRef(null);
+    const previewUrlRef = useRef(null);
+
+    const revokePreviewUrl = useCallback(() => {
+        if (previewUrlRef.current) {
+            URL.revokeObjectURL(previewUrlRef.current);
+            previewUrlRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        return () => revokePreviewUrl();
+    }, [revokePreviewUrl]);
 
     // API Call: Fetch Plates
     const fetchPlates = useCallback(async (isSilent = false) => {
@@ -51,32 +73,87 @@ export function CuratedWorksProvider({ children }) {
         fetchPlates();
     }, [fetchPlates]);
 
-    // File selection
-    const handleFileSelect = (file) => {
+    // File selection: reject videos, convert any photo to WebP, and generate a guaranteed preview
+    const handleFileSelect = async (file) => {
         if (!file) return;
 
-        if (file.size > MAX_FILE_SIZE_BYTES) {
-            setErrorMsg("File exceeds the maximum 20MB limit.");
+        if (isVideoFile(file)) {
+            setErrorMsg("Video files are not allowed. Please upload a photo/image only.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
             return;
         }
 
-        setSelectedFile(file);
+        if (!isPhotoFile(file)) {
+            setErrorMsg("Unsupported file. Please upload a valid photo/image file.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+            setErrorMsg("File exceeds the maximum 20MB limit.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+            return;
+        }
+
         setErrorMsg(null);
+        setConvertingPreview(true);
 
-        const reader = new FileReader();
-        reader.onload = () => setFilePreview(reader.result);
-        reader.readAsDataURL(file);
+        try {
+            let webpFile;
+            try {
+                // Fast client-side conversion to WebP
+                webpFile = await convertToWebP(file, 0.88, 2000, 2000);
+            } catch {
+                // Server-side Sharp fallback for formats browsers cannot decode natively (e.g. HEIC, HEIF, TIFF)
+                const body = new FormData();
+                body.append("file", file);
+                const res = await fetch("/api/image-to-webp", {
+                    method: "POST",
+                    body,
+                });
+                if (!res.ok) {
+                    const errJson = await res.json().catch(() => ({}));
+                    throw new Error(errJson.message || "Could not convert this photo to WebP.");
+                }
+                const webpBlob = await res.blob();
+                const baseName = file.name.replace(/\.[^/.]+$/, "") || "plate";
+                webpFile = new File([webpBlob], `${baseName}.webp`, { type: "image/webp" });
+            }
 
-        if (!title) {
-            const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ");
-            setTitle(nameWithoutExt);
+            revokePreviewUrl();
+            const objectUrl = URL.createObjectURL(webpFile);
+            previewUrlRef.current = objectUrl;
+
+            setSelectedFile(webpFile);
+            setFilePreview(objectUrl);
+
+            if (!title) {
+                const nameWithoutExt = file.name.replace(/\.[^/.]+$/, "").replace(/[_-]/g, " ");
+                setTitle(nameWithoutExt);
+            }
+        } catch (err) {
+            console.error("[CuratedWorksProvider] Photo conversion failed:", err);
+            setErrorMsg(err?.message || "Failed to process this photo. Please try another image.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
+        } finally {
+            setConvertingPreview(false);
         }
     };
 
     const clearSelectedFile = () => {
+        revokePreviewUrl();
         setSelectedFile(null);
         setFilePreview(null);
         if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+
+    const handleDescriptionChange = (nextValue) => {
+        if (countWords(nextValue) > MAX_DESCRIPTION_WORDS) {
+            setDescription(clampToMaxWords(nextValue, MAX_DESCRIPTION_WORDS));
+            setErrorMsg(`Description cannot exceed ${MAX_DESCRIPTION_WORDS} words.`);
+            return;
+        }
+        setDescription(nextValue);
     };
 
     // API Call: Upload Plate
@@ -85,6 +162,16 @@ export function CuratedWorksProvider({ children }) {
 
         if (!selectedFile) {
             setErrorMsg("Please choose an image file to upload.");
+            return;
+        }
+
+        if (isVideoFile(selectedFile) || !isPhotoFile(selectedFile)) {
+            setErrorMsg("Video files are not allowed. Please upload a photo/image only.");
+            return;
+        }
+
+        if (countWords(description) > MAX_DESCRIPTION_WORDS) {
+            setErrorMsg(`Description cannot exceed ${MAX_DESCRIPTION_WORDS} words.`);
             return;
         }
 
@@ -180,6 +267,7 @@ export function CuratedWorksProvider({ children }) {
         plates,
         loading,
         uploading,
+        convertingPreview,
         errorMsg,
         successMsg,
         selectedFile,
@@ -194,7 +282,7 @@ export function CuratedWorksProvider({ children }) {
         // Setters / Handlers
         setTitle,
         setPlace,
-        setDescription,
+        setDescription: handleDescriptionChange,
         setErrorMsg,
         setSuccessMsg,
         handleFileSelect,

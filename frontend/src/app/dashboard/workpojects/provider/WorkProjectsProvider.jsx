@@ -30,7 +30,6 @@ export function WorkProjectsProvider({ children }) {
     const [seoDescription, setSeoDescription] = useState("");
     const [keyword, setKeyword] = useState("Cinematography");
     const [camera, setCamera] = useState("ARRI LF");
-    const [lens, setLens] = useState("ANAMORPHIC");
     const [formatRatio, setFormatRatio] = useState("2.39:1");
     const [isFeatured, setIsFeatured] = useState(false);
 
@@ -154,17 +153,16 @@ export function WorkProjectsProvider({ children }) {
             const formData = new FormData();
             formData.append("video", selectedVideo);
             formData.append("title", title.trim());
-            formData.append("tag", chosenTag);
-            if (stationName.trim()) formData.append("stationName", stationName.trim());
+            formData.append("floating_tag", chosenTag);
+            if (stationName.trim()) formData.append("station_name", stationName.trim());
             if (client.trim()) formData.append("client", client.trim());
             if (summary.trim()) formData.append("summary", summary.trim());
-            if (seoTitle.trim()) formData.append("seoTitle", seoTitle.trim());
-            if (seoDescription.trim()) formData.append("seoDescription", seoDescription.trim());
+            if (seoTitle.trim()) formData.append("seo_title", seoTitle.trim());
+            if (seoDescription.trim()) formData.append("seo_description", seoDescription.trim());
             if (keyword.trim()) formData.append("keyword", keyword.trim());
-            formData.append("camera", camera);
-            formData.append("lens", lens);
-            formData.append("formatRatio", formatRatio);
-            formData.append("isFeatured", String(isFeatured));
+            formData.append("camera", camera.trim() || "ARRI LF");
+            formData.append("format_ratio", formatRatio);
+            formData.append("is_featured", String(isFeatured));
 
             if (customThumbnailFile) {
                 formData.append("thumbnail", customThumbnailFile);
@@ -284,7 +282,6 @@ export function WorkProjectsProvider({ children }) {
         seoDescription,
         keyword,
         camera,
-        lens,
         formatRatio,
         isFeatured,
         selectedVideo,
@@ -312,7 +309,6 @@ export function WorkProjectsProvider({ children }) {
         setSeoDescription,
         setKeyword,
         setCamera,
-        setLens,
         setFormatRatio,
         setIsFeatured,
         setCustomThumbnailFile,

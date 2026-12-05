@@ -3,12 +3,10 @@
 import React, { useState, useEffect } from "react";
 import { X, Save, Film, Star } from "lucide-react";
 import {
-    CAMERA_OPTIONS,
-    LENS_OPTIONS,
     RATIO_OPTIONS,
-    DEFAULT_FLOATING_TAGS,
 } from "../config/workProjectsConfig";
 import { useWorkProjects } from "../provider/WorkProjectsProvider";
+import CameraCombobox from "./CameraCombobox";
 
 export default function WorkProjectEditModal() {
     const {
@@ -20,28 +18,26 @@ export default function WorkProjectEditModal() {
 
     const [form, setForm] = useState({
         title: "",
-        tag: "FEATURED",
+        floating_tag: "FEATURED",
         client: "",
-        stationName: "",
+        station_name: "",
         summary: "",
         camera: "ARRI LF",
-        lens: "ANAMORPHIC",
-        formatRatio: "2.39:1",
-        isFeatured: false,
+        format_ratio: "2.39:1",
+        is_featured: false,
     });
 
     useEffect(() => {
         if (editingProject) {
             setForm({
                 title: editingProject.title || "",
-                tag: editingProject.tag || "FEATURED",
+                floating_tag: editingProject.floating_tag || editingProject.tag || "FEATURED",
                 client: editingProject.client || "",
-                stationName: editingProject.stationName || "",
+                station_name: editingProject.station_name || editingProject.stationName || "",
                 summary: editingProject.summary || "",
                 camera: editingProject.camera || "ARRI LF",
-                lens: editingProject.lens || "ANAMORPHIC",
-                formatRatio: editingProject.formatRatio || "2.39:1",
-                isFeatured: Boolean(editingProject.isFeatured),
+                format_ratio: editingProject.format_ratio || editingProject.formatRatio || "2.39:1",
+                is_featured: Boolean(editingProject.is_featured ?? editingProject.isFeatured),
             });
         }
     }, [editingProject]);
@@ -112,46 +108,23 @@ export default function WorkProjectEditModal() {
                             </label>
                             <input
                                 type="text"
-                                value={form.stationName}
-                                onChange={(e) => setForm({ ...form, stationName: e.target.value })}
+                                value={form.station_name}
+                                onChange={(e) => setForm({ ...form, station_name: e.target.value })}
                                 className="w-full px-3 py-2 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] focus:outline-none focus:border-[#14100E]"
                             />
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                         <div>
                             <label className="block text-[10px] font-mono uppercase text-[#6B625A] mb-1">
                                 Camera
                             </label>
-                            <select
+                            <CameraCombobox
                                 value={form.camera}
-                                onChange={(e) => setForm({ ...form, camera: e.target.value })}
-                                className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E]"
-                            >
-                                {CAMERA_OPTIONS.map((c) => (
-                                    <option key={c} value={c}>
-                                        {c}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div>
-                            <label className="block text-[10px] font-mono uppercase text-[#6B625A] mb-1">
-                                Glass
-                            </label>
-                            <select
-                                value={form.lens}
-                                onChange={(e) => setForm({ ...form, lens: e.target.value })}
-                                className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E]"
-                            >
-                                {LENS_OPTIONS.map((l) => (
-                                    <option key={l} value={l}>
-                                        {l}
-                                    </option>
-                                ))}
-                            </select>
+                                onChange={(val) => setForm({ ...form, camera: val })}
+                                disabled={editSubmitting}
+                            />
                         </div>
 
                         <div>
@@ -159,8 +132,8 @@ export default function WorkProjectEditModal() {
                                 Aspect Ratio
                             </label>
                             <select
-                                value={form.formatRatio}
-                                onChange={(e) => setForm({ ...form, formatRatio: e.target.value })}
+                                value={form.format_ratio}
+                                onChange={(e) => setForm({ ...form, format_ratio: e.target.value })}
                                 className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E]"
                             >
                                 {RATIO_OPTIONS.map((r) => (
@@ -188,8 +161,8 @@ export default function WorkProjectEditModal() {
                         <input
                             type="checkbox"
                             id="edit-featured-toggle"
-                            checked={form.isFeatured}
-                            onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })}
+                            checked={form.is_featured}
+                            onChange={(e) => setForm({ ...form, is_featured: e.target.checked })}
                             className="rounded border-[#D6CDC2] text-[#14100E] focus:ring-0"
                         />
                         <label htmlFor="edit-featured-toggle" className="text-xs text-[#14100E] font-medium cursor-pointer flex items-center gap-1">

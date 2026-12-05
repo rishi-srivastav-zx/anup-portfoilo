@@ -15,12 +15,11 @@ import {
 } from "lucide-react";
 import {
     DEFAULT_FLOATING_TAGS,
-    CAMERA_OPTIONS,
-    LENS_OPTIONS,
     RATIO_OPTIONS,
     WORK_PROJECT_FIELDS,
 } from "../config/workProjectsConfig";
 import { useWorkProjects } from "../provider/WorkProjectsProvider";
+import CameraCombobox from "./CameraCombobox";
 
 export default function WorkProjectsUploadForm() {
     const {
@@ -35,7 +34,6 @@ export default function WorkProjectsUploadForm() {
         client,
         summary,
         camera,
-        lens,
         formatRatio,
         isFeatured,
         selectedVideo,
@@ -52,7 +50,6 @@ export default function WorkProjectsUploadForm() {
         setClient,
         setSummary,
         setCamera,
-        setLens,
         setFormatRatio,
         setIsFeatured,
         setCustomThumbnailFile,
@@ -265,39 +262,16 @@ export default function WorkProjectsUploadForm() {
                         </div>
 
                         {/* Technical Package Details */}
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label className="block text-[10px] font-mono uppercase text-[#6B625A] mb-1">
                                     Camera
                                 </label>
-                                <select
+                                <CameraCombobox
                                     value={camera}
-                                    onChange={(e) => setCamera(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] focus:outline-none"
-                                >
-                                    {CAMERA_OPTIONS.map((c) => (
-                                        <option key={c} value={c}>
-                                            {c}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-
-                            <div>
-                                <label className="block text-[10px] font-mono uppercase text-[#6B625A] mb-1">
-                                    Glass
-                                </label>
-                                <select
-                                    value={lens}
-                                    onChange={(e) => setLens(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] focus:outline-none"
-                                >
-                                    {LENS_OPTIONS.map((l) => (
-                                        <option key={l} value={l}>
-                                            {l}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={setCamera}
+                                    disabled={submitting}
+                                />
                             </div>
 
                             <div>
@@ -307,7 +281,8 @@ export default function WorkProjectsUploadForm() {
                                 <select
                                     value={formatRatio}
                                     onChange={(e) => setFormatRatio(e.target.value)}
-                                    className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] focus:outline-none"
+                                    disabled={submitting}
+                                    className="w-full px-2.5 py-1.5 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] focus:outline-none focus:border-[#14100E]"
                                 >
                                     {RATIO_OPTIONS.map((r) => (
                                         <option key={r} value={r}>

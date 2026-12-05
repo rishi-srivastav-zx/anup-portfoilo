@@ -1,11 +1,59 @@
 import * as sketchbookRepository from "../repositories/sketchbook.repository.js";
 import { uploadMedia, deleteMedia } from "../modules/image.service.js";
+import { recordCacheStatus } from "../utils/performanceTracker.js";
 
 const MAX_SKETCHBOOK_IMAGES = 10;
+const MAX_DESCRIPTION_WORDS = 160;
+const VIDEO_EXT_RE = /\.(mp4|mov|avi|mkv|webm|m4v|wmv|flv|3gp|ogv|mpeg|mpg)$/i;
+
+const CC_PUBLIC_SKETCHBOOK = "public, s-maxage=60, stale-while-revalidate=600";
+const CC_PRIVATE = "private, no-cache, no-store, must-revalidate";
+
+// In-memory cache for public unauthenticated reads within the same instance
+const CACHE_TTL_MS = 30_000;
+const cache = new Map();
+
+const getCached = (key, loader) => {
+    const hit = cache.get(key);
+    if (hit && hit.exp > Date.now()) {
+        recordCacheStatus("HIT (In-Memory)");
+        return hit.promise;
+    }
+
+    recordCacheStatus("MISS (Database)");
+    const promise = loader();
+    cache.set(key, { promise, exp: Date.now() + CACHE_TTL_MS });
+    promise.catch(() => {
+        if (cache.get(key)?.promise === promise) cache.delete(key);
+    });
+    return promise;
+};
+
+export const invalidateSketchbookCache = () => cache.clear();
+
+const countWords = (text = "") => {
+    const trimmed = String(text).trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
+};
 
 export const handleGetSketchbookImages = async (req, res, next) => {
     try {
-        const images = await sketchbookRepository.getImages();
+        const isAuthenticatedOrBypass = Boolean(
+            req.headers.authorization || req.query?._t || req.query?.noCache
+        );
+
+        let images;
+        if (isAuthenticatedOrBypass) {
+            recordCacheStatus("BYPASS");
+            res.setHeader("Cache-Control", CC_PRIVATE);
+            images = await sketchbookRepository.getImages();
+        } else {
+            res.setHeader("Cache-Control", CC_PUBLIC_SKETCHBOOK);
+            images = await getCached("sketchbook:list", () =>
+                sketchbookRepository.getImages()
+            );
+        }
+
         return res.json({
             success: true,
             count: images.length,
@@ -27,6 +75,29 @@ export const handleUploadSketchbookImage = async (req, res, next) => {
             });
         }
 
+        const mime = (file.mimetype || "").toLowerCase();
+        if (mime.startsWith("video/") || VIDEO_EXT_RE.test(file.originalname || "")) {
+            return res.status(415).json({
+                success: false,
+                message: "Video files are not allowed. Only photo/image files can be uploaded.",
+            });
+        }
+
+        if (!mime.startsWith("image/")) {
+            return res.status(415).json({
+                success: false,
+                message: "Only photo/image files are allowed.",
+            });
+        }
+
+        const description = req.body.description?.trim() || "";
+        if (countWords(description) > MAX_DESCRIPTION_WORDS) {
+            return res.status(400).json({
+                success: false,
+                message: `Description cannot exceed ${MAX_DESCRIPTION_WORDS} words.`,
+            });
+        }
+
         // Enforce maximum 10 images limit
         const currentCount = await sketchbookRepository.countImages();
         if (currentCount >= MAX_SKETCHBOOK_IMAGES) {
@@ -45,7 +116,6 @@ export const handleUploadSketchbookImage = async (req, res, next) => {
 
         const title = req.body.title?.trim() || file.originalname.replace(/\.[^/.]+$/, "") || "Untitled Plate";
         const place = req.body.place?.trim() || "";
-        const description = req.body.description?.trim() || "";
         const sort_order = parseInt(req.body.sort_order, 10) || currentCount;
 
         const savedImage = await sketchbookRepository.createImage({
@@ -57,6 +127,8 @@ export const handleUploadSketchbookImage = async (req, res, next) => {
             file_id: uploadResult.fileId,
             sort_order,
         });
+
+        invalidateSketchbookCache();
 
         return res.status(201).json({
             success: true,
@@ -91,6 +163,7 @@ export const handleDeleteSketchbookImage = async (req, res, next) => {
 
         // Delete from PostgreSQL
         await sketchbookRepository.deleteImage(id);
+        invalidateSketchbookCache();
 
         return res.json({
             success: true,
@@ -113,6 +186,7 @@ export const handleReorderSketchbookImages = async (req, res, next) => {
         }
 
         const reordered = await sketchbookRepository.reorderImages(orderedIds);
+        invalidateSketchbookCache();
         return res.json({
             success: true,
             message: "Plates order updated successfully.",

@@ -142,7 +142,7 @@ export function SketchbookProvider({
         let isCancelled = false;
         const loadPlates = async () => {
             try {
-                const res = await sketchbookService.getImages();
+                const res = await sketchbookService.getPublicImages();
                 if (isCancelled) return;
                 const rawList = Array.isArray(res)
                     ? res

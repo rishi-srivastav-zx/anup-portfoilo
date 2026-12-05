@@ -1,9 +1,27 @@
 import axiosClient from "../client/axiosclients";
 import { ENDPOINTS } from "../constants/apiEndpoints";
+import { resolveApiUrl } from "../utils/baseUrl";
 
 export const sketchbookService = {
     /**
-     * Fetch up to 10 curated sketchbook plates
+     * Public unauthenticated GET for portfolio visitors (avoids CORS preflight OPTIONS)
+     */
+    async getPublicImages() {
+        const url = resolveApiUrl(ENDPOINTS.SKETCHBOOK.LIST);
+        const response = await fetch(url, {
+            method: "GET",
+            headers: {
+                Accept: "application/json",
+            },
+        });
+        if (!response.ok) {
+            throw new Error(`Failed to fetch sketchbook plates (${response.status})`);
+        }
+        return response.json();
+    },
+
+    /**
+     * Fetch up to 10 curated sketchbook plates (authenticated admin dashboard)
      */
     async getImages() {
         const response = await axiosClient.get(ENDPOINTS.SKETCHBOOK.LIST);

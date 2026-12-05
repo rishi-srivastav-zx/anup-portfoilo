@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
     Play,
     Pause,
@@ -24,9 +24,17 @@ export default function WorkProjectCard({
     onEdit,
     onDelete,
 }) {
+    const [thumbError, setThumbError] = useState(false);
     const isPlaying = playingId === project.id;
     const isFirst = index === 0;
     const isLast = index === total - 1;
+
+    const videoUrl = project.video_url || project.videoUrl || "";
+    const thumbnailUrl = project.thumbnail_url || project.thumbnailUrl || "";
+    const isFeatured = project.is_featured ?? project.isFeatured;
+    const tag = project.floating_tag || project.tag || "FEATURED";
+    const stationName = project.station_name || project.stationName || "";
+    const formatRatio = project.format_ratio || project.formatRatio || "";
 
     return (
         <div className="p-4 rounded-xl bg-[#F4EDE4] border border-[#D6CDC2] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 transition-all hover:shadow-sm group">
@@ -38,30 +46,41 @@ export default function WorkProjectCard({
 
                 {/* Video / Thumbnail Container */}
                 <div className="relative w-28 h-18 sm:w-32 sm:h-20 rounded-lg overflow-hidden shrink-0 border border-[#D6CDC2] bg-black flex items-center justify-center group/video">
-                    {project.videoUrl && isPlaying ? (
+                    {videoUrl && isPlaying ? (
                         <video
-                            src={project.videoUrl}
+                            src={videoUrl}
                             autoPlay
                             loop
                             muted
                             playsInline
                             className="w-full h-full object-cover"
                         />
-                    ) : project.thumbnailUrl ? (
+                    ) : thumbnailUrl && !thumbError ? (
                         <img
-                            src={project.thumbnailUrl}
+                            src={thumbnailUrl}
                             alt={project.title}
+                            onError={() => setThumbError(true)}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : videoUrl ? (
+                        <video
+                            src={`${videoUrl}#t=0.5`}
+                            preload="metadata"
+                            muted
+                            playsInline
                             className="w-full h-full object-cover"
                         />
                     ) : (
                         <Film className="w-6 h-6 text-[#8C8278]" />
                     )}
 
-                    {project.videoUrl && (
+                    {videoUrl && (
                         <button
                             type="button"
                             onClick={() => onTogglePlay(project.id)}
-                            className="absolute inset-0 bg-black/40 hover:bg-black/20 flex items-center justify-center text-white transition-colors"
+                            className={`absolute inset-0 flex items-center justify-center text-white transition-colors ${
+                                isPlaying ? "bg-black/15 opacity-0 hover:opacity-100" : "bg-black/35 hover:bg-black/20"
+                            }`}
                             title={isPlaying ? "Pause preview" : "Play preview"}
                         >
                             {isPlaying ? (
@@ -79,23 +98,23 @@ export default function WorkProjectCard({
                         <h4 className="font-sans font-bold text-sm text-[#14100E] truncate">
                             {project.title}
                         </h4>
-                        {project.isFeatured && (
+                        {isFeatured && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-mono font-semibold">
                                 <Star className="w-2.5 h-2.5 fill-current" />
                                 <span>Featured</span>
                             </span>
                         )}
                         <span className="px-1.5 py-0.5 rounded bg-[#EAE2D7] text-[#6B625A] text-[9px] font-mono font-semibold uppercase">
-                            {project.tag || "FEATURED"}
+                            {tag}
                         </span>
                     </div>
 
                     <div className="flex items-center gap-2 text-[11px] text-[#6B625A] font-mono mt-1 flex-wrap">
                         {project.client && <span>Client: {project.client}</span>}
-                        {project.stationName && (
+                        {stationName && (
                             <>
                                 <span>•</span>
-                                <span>Station: {project.stationName}</span>
+                                <span>Station: {stationName}</span>
                             </>
                         )}
                         {project.camera && (
@@ -104,16 +123,10 @@ export default function WorkProjectCard({
                                 <span>{project.camera}</span>
                             </>
                         )}
-                        {project.lens && (
+                        {formatRatio && (
                             <>
                                 <span>•</span>
-                                <span>{project.lens}</span>
-                            </>
-                        )}
-                        {project.formatRatio && (
-                            <>
-                                <span>•</span>
-                                <span>{project.formatRatio}</span>
+                                <span>{formatRatio}</span>
                             </>
                         )}
                     </div>

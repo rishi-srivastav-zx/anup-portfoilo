@@ -1,15 +1,21 @@
 "use client";
 
-import React from "react";
-import Image from "next/image";
-import { Image as ImageIcon, Plus, X, UploadCloud, CheckCircle2, AlertCircle } from "lucide-react";
-import { PLATE_FIELDS, MAX_PLATES, ACCEPTED_EXTENSIONS } from "../config/curatedWorksConfig";
+import React, { useState } from "react";
+import { Image as ImageIcon, Plus, X, UploadCloud, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import {
+    PLATE_FIELDS,
+    MAX_PLATES,
+    MAX_DESCRIPTION_WORDS,
+    ACCEPTED_EXTENSIONS,
+    countWords,
+} from "../config/curatedWorksConfig";
 import { useCuratedWorks } from "../provider/CuratedWorksProvider";
 
 export default function PlateUploadForm() {
     const {
         plates,
         uploading,
+        convertingPreview,
         errorMsg,
         successMsg,
         selectedFile,
@@ -21,12 +27,28 @@ export default function PlateUploadForm() {
         setTitle,
         setPlace,
         setDescription,
+        setErrorMsg,
         handleFileSelect,
         clearSelectedFile,
         handleSubmitPlate,
     } = useCuratedWorks();
 
+    const [dragActive, setDragActive] = useState(false);
     const isAtCapacity = plates.length >= MAX_PLATES;
+    const wordCount = countWords(description);
+    const isOverWordLimit = wordCount > MAX_DESCRIPTION_WORDS;
+    const isAtWordLimit = wordCount >= MAX_DESCRIPTION_WORDS;
+
+    const handleDrop = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragActive(false);
+        if (uploading || convertingPreview || isAtCapacity) return;
+        const droppedFile = e.dataTransfer?.files?.[0];
+        if (droppedFile) {
+            handleFileSelect(droppedFile);
+        }
+    };
 
     return (
         <div className="p-5 rounded-2xl bg-[#F4EDE4] border border-[#D6CDC2] space-y-4 shadow-sm">
@@ -63,16 +85,30 @@ export default function PlateUploadForm() {
                         onChange={(e) => handleFileSelect(e.target.files?.[0])}
                         className="hidden"
                         id="plate-file-upload"
-                        disabled={uploading || isAtCapacity}
+                        disabled={uploading || convertingPreview || isAtCapacity}
                     />
 
-                    {filePreview ? (
-                        <div className="relative w-full h-48 rounded-xl border border-[#D6CDC2] bg-[#EAE2D7] overflow-hidden flex items-center justify-center group">
+                    {convertingPreview ? (
+                        <div className="relative w-full flex-1 min-h-[240px] rounded-xl border border-[#D6CDC2] bg-[#EAE2D7] flex flex-col items-center justify-center gap-2 p-4 text-center">
+                            <Loader2 className="w-6 h-6 animate-spin text-[#635B54]" />
+                            <span className="text-xs font-mono text-[#14100E]">
+                                Converting photo to WebP...
+                            </span>
+                        </div>
+                    ) : filePreview ? (
+                        <div className="relative w-full flex-1 min-h-[240px] max-h-72 rounded-xl border border-[#D6CDC2] bg-[#EAE2D7] overflow-hidden flex items-center justify-center group">
                             <img
                                 src={filePreview}
-                                alt="Preview"
+                                alt="WebP Preview"
+                                onError={() => {
+                                    clearSelectedFile();
+                                    setErrorMsg("Unable to preview this image. Please try another photo.");
+                                }}
                                 className="w-full h-full object-contain"
                             />
+                            <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-[#14100E]/75 text-[#F4EDE4] text-[10px] font-mono uppercase">
+                                WebP Ready
+                            </span>
                             <button
                                 type="button"
                                 onClick={clearSelectedFile}
@@ -85,7 +121,17 @@ export default function PlateUploadForm() {
                     ) : (
                         <label
                             htmlFor="plate-file-upload"
-                            className={`flex-1 min-h-[190px] rounded-xl border-2 border-dashed border-[#D6CDC2] hover:border-[#14100E] bg-[#EAE2D7]/40 hover:bg-[#EAE2D7] flex flex-col items-center justify-center p-4 text-center cursor-pointer transition-colors ${
+                            onDragOver={(e) => {
+                                e.preventDefault();
+                                if (!uploading && !isAtCapacity) setDragActive(true);
+                            }}
+                            onDragLeave={() => setDragActive(false)}
+                            onDrop={handleDrop}
+                            className={`flex-1 min-h-[240px] rounded-xl border-2 border-dashed ${
+                                dragActive
+                                    ? "border-[#14100E] bg-[#EAE2D7]"
+                                    : "border-[#D6CDC2] hover:border-[#14100E] bg-[#EAE2D7]/40 hover:bg-[#EAE2D7]"
+                            } flex flex-col items-center justify-center p-4 text-center cursor-pointer transition-colors ${
                                 isAtCapacity ? "opacity-50 cursor-not-allowed pointer-events-none" : ""
                             }`}
                         >
@@ -93,10 +139,10 @@ export default function PlateUploadForm() {
                                 <ImageIcon className="w-6 h-6" />
                             </div>
                             <span className="text-xs font-semibold text-[#14100E]">
-                                Click to browse image
+                                Click or drag & drop any photo
                             </span>
                             <span className="text-[10px] text-[#8C8278] font-mono mt-1">
-                                PNG, JPG, JPEG, WEBP, AVIF up to 20MB
+                                Any photo format (auto-converts to WebP, max 20MB · no videos)
                             </span>
                         </label>
                     )}
@@ -134,23 +180,38 @@ export default function PlateUploadForm() {
                     </div>
 
                     <div>
-                        <label className="block text-[11px] font-mono uppercase text-[#6B625A] mb-1">
-                            {PLATE_FIELDS.description.label}
-                        </label>
+                        <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[11px] font-mono uppercase text-[#6B625A]">
+                                {PLATE_FIELDS.description.label}
+                            </label>
+                            <span
+                                className={`text-[10px] font-mono ${
+                                    isAtWordLimit
+                                        ? "text-red-600 font-semibold"
+                                        : wordCount >= 140
+                                        ? "text-amber-700 font-semibold"
+                                        : "text-[#8C8278]"
+                                }`}
+                            >
+                                {wordCount} / {MAX_DESCRIPTION_WORDS} words
+                            </span>
+                        </div>
                         <textarea
-                            rows={2}
+                            rows={5}
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             placeholder={PLATE_FIELDS.description.placeholder}
                             disabled={uploading || isAtCapacity}
-                            className="w-full px-3 py-2 text-xs bg-[#EAE2D7] border border-[#D6CDC2] rounded-lg text-[#14100E] placeholder-[#8C8278] focus:outline-none focus:border-[#14100E] transition-colors resize-none"
+                            className={`w-full min-h-[128px] px-3 py-2.5 text-xs leading-relaxed bg-[#EAE2D7] border ${
+                                isOverWordLimit ? "border-red-500" : "border-[#D6CDC2]"
+                            } rounded-lg text-[#14100E] placeholder-[#8C8278] focus:outline-none focus:border-[#14100E] transition-colors resize-y`}
                         />
                     </div>
 
                     <div className="pt-1">
                         <button
                             type="submit"
-                            disabled={uploading || isAtCapacity || !selectedFile}
+                            disabled={uploading || convertingPreview || isAtCapacity || !selectedFile || isOverWordLimit}
                             className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-[#635B54] hover:bg-[#14100E] text-[#F4EDE4] text-xs font-mono uppercase tracking-wider font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                             <Plus className="w-4 h-4" />

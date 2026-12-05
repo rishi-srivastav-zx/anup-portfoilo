@@ -2,6 +2,7 @@ import { Router } from "express";
 import { uploadImage } from "../middleware/uploadMiddleware.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizeRoles } from "../middleware/authorize.js";
+import { performanceMiddleware } from "../utils/performanceTracker.js";
 import {
     handleGetSketchbookImages,
     handleUploadSketchbookImage,
@@ -10,6 +11,9 @@ import {
 } from "../controllers/sketchbook.controller.js";
 
 const router = Router();
+
+// Track API lifecycle, connection checkout, SQL queries, and Server-Timing headers
+router.use(performanceMiddleware);
 
 // Public: retrieve up to 10 curated images for the Infinite Pages gallery
 router.get("/", handleGetSketchbookImages);
