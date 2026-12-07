@@ -10,7 +10,6 @@ export const NavigationArrows: React.FC = () => {
                 <button
                     id="transit-next-btn"
                     onClick={nextStation}
-                    data-cursor="pointer"
                     aria-label="Next Station"
                     className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14100E] w-8 h-8 sm:w-10 sm:h-10 md:w-20 lg:w-24 md:h-20 lg:h-24 border-[2px] sm:border-[2.5px] md:border-[3px] border-[#14100E] bg-[#E6DDD2] text-[#14100E] flex items-center justify-center cursor-pointer hover:bg-[#14100E] hover:text-[#ECE8E1] hover:border-[#14100E] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all duration-150 group shadow-[2px_2px_0_#14100E] sm:shadow-[2.5px_2.5px_0_#14100E] md:shadow-[5px_5px_0_#14100E]"
                 >
@@ -31,7 +30,6 @@ export const NavigationArrows: React.FC = () => {
                 <button
                     id="transit-prev-btn"
                     onClick={prevStation}
-                    data-cursor="pointer"
                     aria-label="Previous Station"
                     className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#14100E] w-8 h-8 sm:w-10 sm:h-10 md:w-20 lg:w-24 md:h-20 lg:h-24 border-[2px] sm:border-[2.5px] md:border-[3px] border-[#14100E] bg-[#E6DDD2] text-[#14100E] flex items-center justify-center cursor-pointer hover:bg-[#14100E] hover:text-[#ECE8E1] hover:border-[#14100E] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-none transition-all duration-150 group shadow-[2px_2px_0_#14100E] sm:shadow-[2.5px_2.5px_0_#14100E] md:shadow-[5px_5px_0_#14100E]"
                 >

@@ -36,6 +36,13 @@ export const getWorkProjectById = async (id) => {
     return rows[0] || null;
 };
 
+export const getWorkProjectByFileId = async (fileId) => {
+    if (!fileId) return null;
+    const query = `SELECT id, file_id, video_url FROM work_projects WHERE file_id = $1 LIMIT 1;`;
+    const { rows } = await pool.query(query, [fileId]);
+    return rows[0] || null;
+};
+
 export const createWorkProject = async ({
     title,
     station_name = "",

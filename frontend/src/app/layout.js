@@ -59,7 +59,6 @@ export const viewport = {
     themeColor: "#010204",
 };
 
-import CustomCursor from "@/components/CustomCursor/CustomCursor";
 import BottomNav from "@/components/BottomNav/BottomNav";
 import SmoothScroll from "@/components/SmoothScroll";
 import { AuthProvider } from "@/context/AuthContext";
@@ -129,7 +128,6 @@ export default function RootLayout({ children }) {
                     <AuthProvider>
                         <ConnectionProvider>
                             <SmoothScroll>{children}</SmoothScroll>
-                            <CustomCursor />
                             <BottomNav />
                             <ChatAssistant />
                             <CookieConsentBanner />

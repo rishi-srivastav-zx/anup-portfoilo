@@ -156,6 +156,110 @@ export async function deleteMedia(fileId) {
     }
 }
 
+/**
+ * Generates short-lived ImageKit client upload authentication parameters.
+ * Never exposes IMAGEKIT_PRIVATE_KEY.
+ */
+export function getImageKitAuthParams(folder = "/portfolio/work-videos") {
+    const ik = getImageKit();
+    const authParams = ik.getAuthenticationParameters();
+    return {
+        ...authParams,
+        publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
+        urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT,
+        folder: normalizeFolder(folder),
+    };
+}
+
+/**
+ * Verifies that an asset exists in ImageKit, belongs to the expected folder,
+ * and returns its authoritative ImageKit metadata.
+ */
+export async function verifyImageKitAsset({
+    fileId,
+    url,
+    expectedFolder = "/portfolio/work-videos",
+    requireVideo = true,
+    maxSizeBytes = 150 * MB,
+}) {
+    if (!fileId || typeof fileId !== "string") {
+        throw new MediaUploadError("Valid ImageKit fileId is required", {
+            status: 400,
+        });
+    }
+
+    const ik = getImageKit();
+    let details;
+    try {
+        details = await ik.getFileDetails(fileId);
+    } catch (error) {
+        throw new MediaUploadError("Uploaded asset could not be verified in ImageKit", {
+            status: 400,
+            cause: error,
+        });
+    }
+
+    const normalizedFolder = normalizeFolder(expectedFolder);
+    const filePath = String(details?.filePath || "");
+    if (!filePath.startsWith(`${normalizedFolder}/`)) {
+        throw new MediaUploadError(
+            `Asset folder mismatch. Expected upload under ${normalizedFolder}`,
+            { status: 403 }
+        );
+    }
+
+    const fileSize = Number(details?.size || 0);
+    if (!Number.isFinite(fileSize) || fileSize <= 0) {
+        throw new MediaUploadError("Verified ImageKit asset has invalid size", {
+            status: 400,
+        });
+    }
+    if (maxSizeBytes && fileSize > maxSizeBytes) {
+        throw new MediaUploadError(
+            `Verified ImageKit asset exceeds maximum allowed size (${Math.round(maxSizeBytes / MB)}MB)`,
+            { status: 413 }
+        );
+    }
+
+    if (requireVideo) {
+        const mime = String(details?.mime || "").toLowerCase();
+        const isVideoMime = mime.startsWith("video/");
+        const isVideoExt = /\.(mp4|mov|webm|mkv|m4v|avi)$/i.test(filePath);
+        if (!isVideoMime && !isVideoExt) {
+            throw new MediaUploadError("Verified ImageKit asset is not a supported video", {
+                status: 415,
+            });
+        }
+    }
+
+    const authoritativeUrl = String(details?.url || "");
+    if (!authoritativeUrl) {
+        throw new MediaUploadError("Verified ImageKit asset has no URL", {
+            status: 502,
+        });
+    }
+
+    // Reject mismatched client-supplied URLs (allow query params stripped comparison)
+    if (url) {
+        const cleanClientUrl = String(url).split("?")[0];
+        const cleanAuthUrl = authoritativeUrl.split("?")[0];
+        if (cleanClientUrl !== cleanAuthUrl) {
+            throw new MediaUploadError("Submitted video URL does not match verified ImageKit asset", {
+                status: 403,
+            });
+        }
+    }
+
+    return {
+        fileId: details.fileId,
+        url: authoritativeUrl,
+        filePath,
+        name: details.name,
+        size: details.size,
+        mime: details.mime || null,
+    };
+}
+
 // Backward compatible aliases
 export const uploadImage = uploadMedia;
 export const deleteImage = deleteMedia;
@@ -166,6 +270,8 @@ const imageService = {
     uploadImage,
     deleteMedia,
     deleteImage,
+    getImageKitAuthParams,
+    verifyImageKitAsset,
     MediaUploadError,
     ImageUploadError: MediaUploadError,
 };

@@ -1,7 +1,39 @@
 import * as workProjectRepository from "../repositories/workProject.repository.js";
-import { uploadMedia, deleteMedia } from "../modules/image.service.js";
+import {
+    uploadMedia,
+    deleteMedia,
+    getImageKitAuthParams,
+    verifyImageKitAsset,
+    MediaUploadError,
+} from "../modules/image.service.js";
 
-const MAX_VIDEO_BYTES = 80 * 1024 * 1024; // 80MB strictly enforced
+const WORK_VIDEO_FOLDER = "/portfolio/work-videos";
+const WORK_THUMBNAIL_FOLDER = "/portfolio/work-thumbnails";
+
+const cleanupInBackground = (fileId) => {
+    if (!fileId) return;
+    deleteMedia(fileId).catch((err) => {
+        console.warn("[WorkProject] Background ImageKit cleanup failed:", err?.message);
+    });
+};
+
+export const handleGetUploadAuth = async (req, res, next) => {
+    try {
+        const auth = getImageKitAuthParams(WORK_VIDEO_FOLDER);
+        return res.json({
+            success: true,
+            data: auth,
+        });
+    } catch (error) {
+        if (error instanceof MediaUploadError) {
+            return res.status(error.status || 500).json({
+                success: false,
+                message: error.message,
+            });
+        }
+        next(error);
+    }
+};
 
 export const handleGetWorkProjects = async (req, res, next) => {
     try {
@@ -36,41 +68,48 @@ export const handleGetWorkProjectById = async (req, res, next) => {
 };
 
 export const handleCreateWorkProject = async (req, res, next) => {
+    let thumbFileId = null;
+    let verifiedNewVideoFileId = null;
+    const submittedFileId = req.body.file_id?.trim() || "";
+    const submittedVideoUrl = req.body.video_url?.trim() || "";
+
     try {
-        const videoFile = req.files?.video?.[0];
         const thumbnailFile = req.files?.thumbnail?.[0];
 
-        if (!videoFile) {
+        if (!submittedFileId || !submittedVideoUrl) {
             return res.status(400).json({
                 success: false,
-                message: "A video file is required (max 80MB).",
+                message: "Direct ImageKit upload metadata (video_url and file_id) is required.",
             });
         }
 
-        // Strict 80MB validation
-        if (videoFile.size > MAX_VIDEO_BYTES) {
-            return res.status(400).json({
+        // Prevent claiming a file_id that already belongs to another work project
+        const existingOwner = await workProjectRepository.getWorkProjectByFileId(submittedFileId);
+        if (existingOwner) {
+            return res.status(409).json({
                 success: false,
-                message: `Video file is too large (${(videoFile.size / (1024 * 1024)).toFixed(1)}MB). Maximum allowed limit is 80MB.`,
+                message: "This ImageKit file ID is already associated with another project.",
             });
         }
 
-        // Upload Video to ImageKit
-        const videoUpload = await uploadMedia(videoFile, "/portfolio/work-videos", [
-            "work-project",
-            "transit-video",
-        ]);
+        // Verify asset ownership, folder restriction, size, MIME, and authoritative URL from ImageKit
+        const verifiedVideo = await verifyImageKitAsset({
+            fileId: submittedFileId,
+            url: submittedVideoUrl,
+            expectedFolder: WORK_VIDEO_FOLDER,
+            requireVideo: true,
+        });
+        verifiedNewVideoFileId = verifiedVideo.fileId;
 
         // Upload Thumbnail if provided
-        let thumbnailUrl = "";
+        let thumbnailUrl = req.body.thumbnail_url?.trim() || "";
         if (thumbnailFile) {
-            const thumbUpload = await uploadMedia(thumbnailFile, "/portfolio/work-thumbnails", [
+            const thumbUpload = await uploadMedia(thumbnailFile, WORK_THUMBNAIL_FOLDER, [
                 "work-project",
                 "thumbnail",
             ]);
             thumbnailUrl = thumbUpload.url;
-        } else if (videoUpload.thumbnailUrl) {
-            thumbnailUrl = videoUpload.thumbnailUrl;
+            thumbFileId = thumbUpload.fileId;
         }
 
         const title = req.body.title?.trim() || "Untitled Project";
@@ -96,10 +135,10 @@ export const handleCreateWorkProject = async (req, res, next) => {
             summary,
             seo_title,
             seo_description,
-            video_url: videoUpload.url,
+            video_url: verifiedVideo.url,
             video_mov_url,
             thumbnail_url: thumbnailUrl,
-            file_id: videoUpload.fileId,
+            file_id: verifiedVideo.fileId,
             keyword,
             camera,
             lens,
@@ -110,15 +149,28 @@ export const handleCreateWorkProject = async (req, res, next) => {
 
         return res.status(201).json({
             success: true,
-            message: "Work project created successfully with 80MB video validation.",
+            message: "Work project created successfully.",
             data: newProject,
         });
     } catch (error) {
+        // Rollback newly uploaded thumbnail and newly verified video only if DB write failed
+        cleanupInBackground(thumbFileId);
+        if (!(error instanceof MediaUploadError) && verifiedNewVideoFileId) {
+            cleanupInBackground(verifiedNewVideoFileId);
+        }
+        if (error instanceof MediaUploadError) {
+            return res.status(error.status || 400).json({
+                success: false,
+                message: error.message,
+            });
+        }
         next(error);
     }
 };
 
 export const handleUpdateWorkProject = async (req, res, next) => {
+    let newThumbFileId = null;
+    let verifiedNewVideoFileId = null;
     try {
         const { id } = req.params;
         const existing = await workProjectRepository.getWorkProjectById(id);
@@ -130,32 +182,46 @@ export const handleUpdateWorkProject = async (req, res, next) => {
         }
 
         const updateData = { ...req.body };
+        let replacedOldVideoFileId = null;
 
-        // Handle new video file if provided
-        const videoFile = req.files?.video?.[0];
-        if (videoFile) {
-            if (videoFile.size > MAX_VIDEO_BYTES) {
-                return res.status(400).json({
+        // Verify replacement video if a new file_id + video_url were provided
+        if (
+            req.body.file_id &&
+            req.body.video_url &&
+            req.body.file_id !== existing.file_id
+        ) {
+            const candidateFileId = req.body.file_id.trim();
+            const existingOwner = await workProjectRepository.getWorkProjectByFileId(candidateFileId);
+            if (existingOwner && existingOwner.id !== id) {
+                return res.status(409).json({
                     success: false,
-                    message: `Video file is too large (${(videoFile.size / (1024 * 1024)).toFixed(1)}MB). Maximum allowed limit is 80MB.`,
+                    message: "This ImageKit file ID is already associated with another project.",
                 });
             }
-            const videoUpload = await uploadMedia(videoFile, "/portfolio/work-videos", [
-                "work-project",
-                "transit-video",
-            ]);
-            updateData.video_url = videoUpload.url;
-            updateData.file_id = videoUpload.fileId;
+
+            const verifiedVideo = await verifyImageKitAsset({
+                fileId: candidateFileId,
+                url: req.body.video_url.trim(),
+                expectedFolder: WORK_VIDEO_FOLDER,
+                requireVideo: true,
+            });
+            verifiedNewVideoFileId = verifiedVideo.fileId;
+            updateData.video_url = verifiedVideo.url;
+            updateData.file_id = verifiedVideo.fileId;
+            if (existing.file_id) {
+                replacedOldVideoFileId = existing.file_id;
+            }
         }
 
         // Handle new thumbnail if provided
         const thumbnailFile = req.files?.thumbnail?.[0];
         if (thumbnailFile) {
-            const thumbUpload = await uploadMedia(thumbnailFile, "/portfolio/work-thumbnails", [
+            const thumbUpload = await uploadMedia(thumbnailFile, WORK_THUMBNAIL_FOLDER, [
                 "work-project",
                 "thumbnail",
             ]);
             updateData.thumbnail_url = thumbUpload.url;
+            newThumbFileId = thumbUpload.fileId;
         }
 
         if (updateData.is_featured !== undefined) {
@@ -165,12 +231,28 @@ export const handleUpdateWorkProject = async (req, res, next) => {
 
         const updated = await workProjectRepository.updateWorkProject(id, updateData);
 
+        // Clean up old ImageKit video asset ONLY after DB update succeeds
+        if (replacedOldVideoFileId) {
+            cleanupInBackground(replacedOldVideoFileId);
+        }
+
         return res.json({
             success: true,
             message: "Work project updated successfully.",
             data: updated,
         });
     } catch (error) {
+        // Preserve existing old video; clean up only newly uploaded assets if DB update failed
+        cleanupInBackground(newThumbFileId);
+        if (!(error instanceof MediaUploadError) && verifiedNewVideoFileId) {
+            cleanupInBackground(verifiedNewVideoFileId);
+        }
+        if (error instanceof MediaUploadError) {
+            return res.status(error.status || 400).json({
+                success: false,
+                message: error.message,
+            });
+        }
         next(error);
     }
 };

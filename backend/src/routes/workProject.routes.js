@@ -3,6 +3,7 @@ import { upload } from "../middleware/uploadMiddleware.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizeRoles } from "../middleware/authorize.js";
 import {
+    handleGetUploadAuth,
     handleGetWorkProjects,
     handleGetWorkProjectById,
     handleCreateWorkProject,
@@ -13,10 +14,18 @@ import {
 
 const router = Router();
 
-const projectUpload = upload.fields([
-    { name: "video", maxCount: 1 },
+// Only thumbnail images pass through multer; videos are uploaded directly from browser to ImageKit
+const projectThumbnailUpload = upload.fields([
     { name: "thumbnail", maxCount: 1 },
 ]);
+
+// Admin: get ImageKit direct upload authentication parameters
+router.get(
+    "/upload-auth",
+    authenticate,
+    authorizeRoles("admin"),
+    handleGetUploadAuth
+);
 
 // Public: get all work projects
 router.get("/", handleGetWorkProjects);
@@ -24,12 +33,12 @@ router.get("/", handleGetWorkProjects);
 // Public: get project by id
 router.get("/:id", handleGetWorkProjectById);
 
-// Admin: create project with video (max 80MB) & thumbnail
+// Admin: create project with verified ImageKit video URL/file_id & optional thumbnail
 router.post(
     "/",
     authenticate,
     authorizeRoles("admin"),
-    projectUpload,
+    projectThumbnailUpload,
     handleCreateWorkProject
 );
 
@@ -46,7 +55,7 @@ router.put(
     "/:id",
     authenticate,
     authorizeRoles("admin"),
-    projectUpload,
+    projectThumbnailUpload,
     handleUpdateWorkProject
 );
 

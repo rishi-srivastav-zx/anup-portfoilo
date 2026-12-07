@@ -2,7 +2,7 @@
  * Configuration and dynamic schemas for Work Projects (Videos & Transit World).
  */
 
-export const MAX_VIDEO_BYTES = 80 * 1024 * 1024; // 80 MB
+export const MAX_VIDEO_BYTES = 150 * 1024 * 1024; // 150 MB client-side compression target
 
 export const DEFAULT_FLOATING_TAGS = [
     "FEATURED",

@@ -17,7 +17,6 @@ export default function ScrollIndicator() {
       onClick={() => {
         window.scrollBy({ top: window.innerHeight, left: 0, behavior: 'smooth' });
       }}
-      data-cursor="hover"
     >
       <span 
         className="text-[9px] uppercase tracking-[0.2em] mb-3 font-medium opacity-60 group-hover:opacity-100 transition-opacity"

@@ -86,6 +86,7 @@ export const ENDPOINTS = {
         UPDATE: "/work-projects/:id",
         DELETE: "/work-projects/:id",
         REORDER: "/work-projects/reorder",
+        UPLOAD_AUTH: "/work-projects/upload-auth",
     },
 };
 

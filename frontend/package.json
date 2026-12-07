@@ -12,6 +12,9 @@
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@ffmpeg/core": "^0.12.10",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@imagekit/next": "^2.1.6",
     "@tinymce/tinymce-react": "^6.3.1",
     "axios": "^1.20.0",

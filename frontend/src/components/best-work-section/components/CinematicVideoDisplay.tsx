@@ -413,7 +413,6 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
                     <button
                         type="button"
                         onClick={() => closeModal()}
-                        data-cursor="pointer"
                         className="absolute top-4 right-4 sm:top-6 sm:right-6 z-40 p-2.5 rounded-full bg-black/10 hover:bg-black/20 text-black/70 hover:text-black transition-all hover:scale-110 active:scale-95 cursor-pointer backdrop-blur-md border border-black/5"
                         aria-label="Close modal"
                         title="Close (Esc)"
@@ -452,7 +451,6 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
                             <button
                                 type="button"
                                 onClick={() => closeModal()}
-                                data-cursor="pointer"
                                 className="p-1.5 sm:p-2 rounded-full bg-white/10 hover:bg-white/25 text-white transition-all hover:scale-105 active:scale-95 shrink-0 cursor-pointer"
                                 aria-label="Close modal"
                             >

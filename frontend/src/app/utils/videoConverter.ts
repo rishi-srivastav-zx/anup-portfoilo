@@ -9,6 +9,9 @@ export interface VideoMetadata {
     width: number;
     height: number;
     aspectRatio: number;
+    resolution: string;
+    size?: number;
+    estimatedBitrateBps?: number | null;
 }
 
 export interface FrameCaptureOptions {
@@ -78,11 +81,19 @@ export function loadVideoElement(source: File | Blob | string): Promise<HTMLVide
  */
 export async function getVideoMetadata(source: File | Blob | string): Promise<VideoMetadata> {
     const video = await loadVideoElement(source);
+    const size = source instanceof Blob ? source.size : undefined;
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    const width = video.videoWidth || 0;
+    const height = video.videoHeight || 0;
     const metadata: VideoMetadata = {
-        duration: video.duration,
-        width: video.videoWidth,
-        height: video.videoHeight,
-        aspectRatio: video.videoWidth / (video.videoHeight || 1),
+        duration,
+        width,
+        height,
+        aspectRatio: width / (height || 1),
+        resolution: width && height ? `${width}x${height}` : "Unknown",
+        size,
+        estimatedBitrateBps:
+            size && duration > 0 ? Math.round((size * 8) / duration) : null,
     };
 
     if (source instanceof Blob) {

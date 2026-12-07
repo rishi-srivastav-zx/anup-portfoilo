@@ -50,7 +50,7 @@ export function Scene() {
         return () => window.removeEventListener("message", handleWheelMsg);
     }, []);
 
-    // Sync active page into iframe once loaded and attach custom cursor bridge
+    // Sync active page into iframe once loaded
     const handleApplyScene = useCallback(
         (frame: HTMLIFrameElement) => {
             registerFrame(frame);
@@ -60,17 +60,14 @@ export function Scene() {
                 const win = frame.contentWindow as any;
 
                 if (doc) {
-                    // 1. Hide the browser's default OS cursor inside the iframe and forcefully remove arrows
-                    let customStyle = doc.getElementById("custom-cursor-style") as HTMLStyleElement | null;
+                    // 1. Forcefully remove arrows inside the iframe
+                    let customStyle = doc.getElementById("sketchbook-arrow-hide-style") as HTMLStyleElement | null;
                     if (!customStyle) {
                         customStyle = doc.createElement("style");
-                        customStyle.id = "custom-cursor-style";
+                        customStyle.id = "sketchbook-arrow-hide-style";
                         doc.head?.appendChild(customStyle);
                     }
                     customStyle.textContent = `
-                        *, html, body, button, a, input, div, span, svg, .sb-zone, .plate {
-                            cursor: none !important;
-                        }
                         .sb-arrow, button.sb-arrow, #sbLeft, #sbRight {
                             display: none !important;
                             visibility: hidden !important;
@@ -102,98 +99,7 @@ export function Scene() {
                     };
                     purgeArrows();
 
-                    const isTouchDevice =
-                        typeof window !== "undefined" &&
-                        (window.matchMedia("(hover: none) and (pointer: coarse)").matches ||
-                            /iPad|iPhone|iPod/.test(navigator.userAgent));
-
-                    // 3. Attach mouse forwarding to keep the parent CustomCursor active and reactive (desktop only)
-                    if (!isTouchDevice && win && !win.__cursorBridgeInstalled) {
-                        win.__cursorBridgeInstalled = true;
-
-                        let isMouseDownState = false;
-                        let cachedRect = frame.getBoundingClientRect();
-                        let lastRectUpdate = performance.now();
-
-                        const forwardMove = (e: MouseEvent) => {
-                            const now = performance.now();
-                            if (now - lastRectUpdate > 250) {
-                                cachedRect = frame.getBoundingClientRect();
-                                lastRectUpdate = now;
-                            }
-                            const target = e.target as HTMLElement | null;
-                            let hoverType: "pointer" | "grab" | "input" | null = null;
-                            let hoverLabel: string | null = null;
-
-                            if (
-                                target?.closest?.(
-                                    'button, a, .plate, .tool, .icon-btn, [role="button"], [data-cursor="hover"], [data-cursor="pointer"]',
-                                )
-                            ) {
-                                hoverType = 'pointer';
-                                hoverLabel = null;
-                            } else if (target?.closest?.('.loupe, .ring, .grip')) {
-                                hoverType = 'grab';
-                                hoverLabel = isMouseDownState ? 'DRAGGING' : 'MOVE';
-                            } else if (target?.closest?.('.sb-next, .sb-turn-cue, .sb-corner-cue')) {
-                                hoverType = 'grab';
-                                hoverLabel = isMouseDownState ? 'FLIPPING' : 'FLIP';
-                            } else if (target?.closest?.('.sb-prev')) {
-                                hoverType = 'grab';
-                                hoverLabel = isMouseDownState ? 'FLIPPING' : 'FLIP';
-                            } else if (target?.closest?.('.sb-zone, .sb-book, .sb-tilt')) {
-                                hoverType = 'grab';
-                                hoverLabel = isMouseDownState ? 'DRAGGING' : 'DRAG';
-                            } else if (
-                                target?.tagName?.toLowerCase() === "input" ||
-                                target?.tagName?.toLowerCase() === "textarea"
-                            ) {
-                                hoverType = "input";
-                                hoverLabel = null;
-                            }
-
-                            window.dispatchEvent(
-                                new CustomEvent("custom-cursor-move", {
-                                    detail: {
-                                        clientX: e.clientX + cachedRect.left,
-                                        clientY: e.clientY + cachedRect.top,
-                                        hoverType,
-                                        hoverLabel,
-                                    },
-                                }),
-                            );
-                        };
-
-                        const forwardDown = () => {
-                            isMouseDownState = true;
-                            window.dispatchEvent(
-                                new CustomEvent("custom-cursor-move", {
-                                    detail: { isDown: true },
-                                }),
-                            );
-                        };
-
-                        const forwardUp = () => {
-                            isMouseDownState = false;
-                            window.dispatchEvent(
-                                new CustomEvent("custom-cursor-move", {
-                                    detail: { isDown: false },
-                                }),
-                            );
-                        };
-
-                        win.addEventListener("mousemove", forwardMove, {
-                            passive: true,
-                        });
-                        win.addEventListener("mousedown", forwardDown, {
-                            passive: true,
-                        });
-                        win.addEventListener("mouseup", forwardUp, {
-                            passive: true,
-                        });
-                    }
-
-                    // 4. Attach touch forwarding coordinated with Lenis smooth scroll and touch momentum
+                    // 3. Attach touch forwarding coordinated with Lenis smooth scroll and touch momentum
                     if (win && !win.__touchBridgeInstalled) {
                         win.__touchBridgeInstalled = true;
 

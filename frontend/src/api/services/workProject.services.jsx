@@ -1,3 +1,4 @@
+import axios from "axios";
 import axiosClient from "../client/axiosclients";
 import { ENDPOINTS } from "../constants/apiEndpoints";
 
@@ -20,7 +21,47 @@ export const workProjectService = {
     },
 
     /**
-     * Create work project with video upload (up to 80MB) and thumbnail
+     * Request short-lived ImageKit client upload auth parameters from backend
+     */
+    async getUploadAuth() {
+        const response = await axiosClient.get(ENDPOINTS.WORK_PROJECTS.UPLOAD_AUTH);
+        return response.data;
+    },
+
+    /**
+     * Upload compressed video directly from browser to ImageKit (bypasses backend/Vercel)
+     * @param {File} file
+     * @param {object} authParams
+     * @param {Function} [onUploadProgress]
+     * @param {AbortSignal} [signal]
+     */
+    async uploadVideoToImageKit(file, authParams, onUploadProgress, signal) {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("fileName", file.name);
+        formData.append("publicKey", authParams.publicKey);
+        formData.append("signature", authParams.signature);
+        formData.append("expire", String(authParams.expire));
+        formData.append("token", authParams.token);
+        formData.append("folder", authParams.folder || "/portfolio/work-videos");
+        formData.append("useUniqueFileName", "true");
+        formData.append("tags", "work-project,transit-video");
+
+        const response = await axios.post(
+            "https://upload.imagekit.io/api/v1/files/upload",
+            formData,
+            {
+                timeout: 0, // No arbitrary 30s timeout for large direct uploads
+                onUploadProgress,
+                signal,
+            }
+        );
+
+        return response.data;
+    },
+
+    /**
+     * Create work project with verified ImageKit video URL/file_id and optional thumbnail
      * @param {FormData} formData
      * @param {Function} [onUploadProgress]
      */
