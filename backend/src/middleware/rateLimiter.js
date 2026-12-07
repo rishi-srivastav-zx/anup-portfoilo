@@ -66,3 +66,14 @@ export const chatConversationLimiter = rateLimit({
         message: "Too many conversations initiated from this IP. Please wait before creating a new one.",
     },
 });
+
+export const blogPublicLimiter = rateLimit({
+    windowMs: 1 * 60 * 1000, // 1 minute
+    max: 120, // Generous limit for visitors & crawlers while protecting DB pool from floods
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many blog requests. Please slow down briefly.",
+    },
+});

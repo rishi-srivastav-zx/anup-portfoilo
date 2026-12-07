@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, revalidateTag } from 'next/cache';
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 
@@ -51,7 +51,8 @@ export async function POST(request) {
     const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : null;
     const revalidatedPaths = ['/blog', '/sitemap.xml'];
 
-    // Purge blog listing and sitemap route caches
+    // Purge blog Data Cache tag, listing, and sitemap route caches
+    revalidateTag('blogs', { expire: 0 });
     revalidatePath('/blog');
     revalidatePath('/sitemap.xml');
 

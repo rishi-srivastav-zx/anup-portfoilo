@@ -59,21 +59,22 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
     const [isMounted, setIsMounted] = useState(false);
     const [isInView, setIsInView] = useState(false);
     const [videoMeta, setVideoMeta] = useState<VideoMeta | null>(null);
+    const [isVideoReady, setIsVideoReady] = useState(false);
+    const [isVideoBuffering, setIsVideoBuffering] = useState(false);
+    const [isModalBuffering, setIsModalBuffering] = useState(false);
 
-    // Reset error state when dynamic source props change
+    // Reset error and loading states when dynamic source props change
     useEffect(() => {
         setVideoFailed(false);
         setImageFailed(false);
+        setIsVideoReady(false);
+        setIsVideoBuffering(false);
     }, [resolvedVideo, resolvedImage]);
 
     useEffect(() => {
         setIsMounted(true);
     }, []);
 
-    // Active media determination:
-    // 1. Dynamic video if available and healthy
-    // 2. Dynamic image if video fails or unavailable and image is healthy
-    // 3. Server Error if neither is available or both fail
     const canShowVideo = Boolean(resolvedVideo && !videoFailed);
     const canShowImage = Boolean(resolvedImage && !imageFailed);
     const hasMedia = canShowVideo || canShowImage;
@@ -86,13 +87,21 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
             window.matchMedia("(hover: none) and (pointer: coarse)").matches ||
             window.innerWidth < 768);
 
-    // Mount video only when active AND in view on mobile (both iOS and Android) to prevent decoder OOM/starvation;
-    // on desktop, require (isActive || stationIndex === undefined) && isInView as well so offscreen videos stay unmounted.
     const shouldMountVideo =
         canShowVideo &&
         (isMobileOrTouch
             ? (isActive || stationIndex === undefined) && isInView
             : (isActive || stationIndex === undefined) && isInView);
+
+    // Reset video readiness when unmounted from viewport
+    useEffect(() => {
+        if (!shouldMountVideo) {
+            setIsVideoReady(false);
+            setIsVideoBuffering(false);
+        } else {
+            setIsVideoBuffering(true);
+        }
+    }, [shouldMountVideo]);
 
     const updateVideoMetadata = useCallback((videoElement: HTMLVideoElement) => {
         if (!videoElement.videoWidth || !videoElement.videoHeight) return;
@@ -318,27 +327,78 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
                 {/* 3. Dynamic Video Mode */}
                 {canShowVideo ? (
                     shouldMountVideo ? (
-                        <video
-                            ref={setVideoElementRef}
-                            loop
-                            muted={isMuted}
-                            playsInline
-                            preload={isInView ? "metadata" : "none"}
-                            onError={() => setVideoFailed(true)}
-                            onLoadedMetadata={handleLoadedMetadata}
-                            className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500 ease-out"
-                        >
-                            <source src={resolvedVideo!} type={resolvedVideo!.endsWith(".webm") ? "video/webm" : resolvedVideo!.endsWith(".mov") ? "video/quicktime" : "video/mp4"} />
-                        </video>
+                        <>
+                            {canShowImage && !isVideoReady && (
+                                <img
+                                    src={resolvedImage!}
+                                    alt={title}
+                                    onError={() => setImageFailed(true)}
+                                    className="absolute inset-0 w-full h-full object-cover"
+                                />
+                            )}
+                            <video
+                                ref={setVideoElementRef}
+                                loop
+                                muted={isMuted}
+                                playsInline
+                                poster={canShowImage ? resolvedImage! : undefined}
+                                preload={isInView ? "metadata" : "none"}
+                                onError={() => {
+                                    setIsVideoBuffering(false);
+                                    setVideoFailed(true);
+                                }}
+                                onLoadStart={() => setIsVideoBuffering(true)}
+                                onWaiting={() => setIsVideoBuffering(true)}
+                                onStalled={() => setIsVideoBuffering(true)}
+                                onLoadedMetadata={handleLoadedMetadata}
+                                onLoadedData={() => {
+                                    setIsVideoReady(true);
+                                    setIsVideoBuffering(false);
+                                }}
+                                onCanPlay={() => {
+                                    setIsVideoReady(true);
+                                    setIsVideoBuffering(false);
+                                }}
+                                onPlaying={() => {
+                                    setIsVideoReady(true);
+                                    setIsVideoBuffering(false);
+                                }}
+                                className={`w-full h-full object-cover group-hover:scale-[1.02] transition-all duration-500 ease-out ${
+                                    isVideoReady ? "opacity-100" : "opacity-0"
+                                }`}
+                            >
+                                <source src={resolvedVideo!} type={resolvedVideo!.endsWith(".webm") ? "video/webm" : resolvedVideo!.endsWith(".mov") ? "video/quicktime" : "video/mp4"} />
+                            </video>
+
+                            {/* Smooth Loading / Buffering Indicator when stream is not ready */}
+                            {(!isVideoReady || isVideoBuffering) && (
+                                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/45 backdrop-blur-[2px] pointer-events-none transition-opacity duration-200">
+                                    <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-black/75 border border-white/15 shadow-lg">
+                                        <span className="w-4 h-4 rounded-full border-2 border-white/20 border-t-[#D4A017] animate-spin" />
+                                        <span className="font-['DM_Mono'] text-[10px] text-white/90 tracking-widest uppercase">
+                                            {!isVideoReady ? "Loading Stream..." : "Buffering..."}
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+                        </>
                     ) : (
-                        <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#181412] to-[#0A0A0A] p-4 text-center select-none">
-                            <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center mb-2 border border-white/15">
+                        <div className="relative w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#181412] to-[#0A0A0A] p-4 text-center select-none">
+                            {canShowImage && (
+                                <img
+                                    src={resolvedImage!}
+                                    alt={title}
+                                    onError={() => setImageFailed(true)}
+                                    className="absolute inset-0 w-full h-full object-cover opacity-55"
+                                />
+                            )}
+                            <div className="relative z-10 w-10 h-10 rounded-full bg-black/60 flex items-center justify-center mb-2 border border-white/15 backdrop-blur-sm">
                                 <Play className="w-4 h-4 text-[#D4A017] ml-0.5" />
                             </div>
-                            <span className="font-sans text-xs text-white/80 font-bold tracking-wider uppercase truncate max-w-[90%]">
+                            <span className="relative z-10 font-sans text-xs text-white/90 font-bold tracking-wider uppercase truncate max-w-[90%] drop-shadow">
                                 {title}
                             </span>
-                            <span className="font-['DM_Mono'] text-[9px] text-[#D4A017] tracking-widest mt-1">
+                            <span className="relative z-10 font-['DM_Mono'] text-[9px] text-[#D4A017] tracking-widest mt-1 drop-shadow">
                                 {badgeLabel}
                             </span>
                         </div>
@@ -461,18 +521,38 @@ export const CinematicVideoDisplay: React.FC<CinematicVideoDisplayProps> = ({
                         {/* Modal Media Player / Viewer */}
                         <div className="relative flex-1 w-full h-full bg-black flex items-center justify-center overflow-hidden">
                             {canShowVideo ? (
-                                <video
-                                    ref={modalVideoRef}
-                                    autoPlay
-                                    loop
-                                    controls
-                                    playsInline
-                                    preload="metadata"
-                                    onLoadedMetadata={handleLoadedMetadata}
-                                    className="w-full h-full object-contain"
-                                >
-                                    <source src={resolvedVideo!} type={resolvedVideo!.endsWith(".webm") ? "video/webm" : resolvedVideo!.endsWith(".mov") ? "video/quicktime" : "video/mp4"} />
-                                </video>
+                                <>
+                                    <video
+                                        ref={modalVideoRef}
+                                        autoPlay
+                                        loop
+                                        controls
+                                        playsInline
+                                        poster={canShowImage ? resolvedImage! : undefined}
+                                        preload="metadata"
+                                        onLoadStart={() => setIsModalBuffering(true)}
+                                        onWaiting={() => setIsModalBuffering(true)}
+                                        onStalled={() => setIsModalBuffering(true)}
+                                        onLoadedMetadata={handleLoadedMetadata}
+                                        onLoadedData={() => setIsModalBuffering(false)}
+                                        onCanPlay={() => setIsModalBuffering(false)}
+                                        onPlaying={() => setIsModalBuffering(false)}
+                                        onError={() => setIsModalBuffering(false)}
+                                        className="w-full h-full object-contain"
+                                    >
+                                        <source src={resolvedVideo!} type={resolvedVideo!.endsWith(".webm") ? "video/webm" : resolvedVideo!.endsWith(".mov") ? "video/quicktime" : "video/mp4"} />
+                                    </video>
+                                    {isModalBuffering && (
+                                        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/50 pointer-events-none">
+                                            <div className="flex items-center gap-2.5 px-4 py-2 rounded-full bg-black/80 border border-white/15 shadow-xl">
+                                                <span className="w-4 h-4 rounded-full border-2 border-white/20 border-t-[#D4A017] animate-spin" />
+                                                <span className="font-['DM_Mono'] text-[10px] text-white/90 tracking-widest uppercase">
+                                                    Buffering Cinema Stream...
+                                                </span>
+                                            </div>
+                                        </div>
+                                    )}
+                                </>
                             ) : (
                                 <img
                                     src={resolvedImage!}

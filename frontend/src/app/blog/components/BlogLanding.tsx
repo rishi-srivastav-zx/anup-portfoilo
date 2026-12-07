@@ -1,14 +1,16 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowDown, Search, X, SlidersHorizontal } from 'lucide-react';
 import {
   BLOG_CATEGORIES,
   BlogArticle,
   BlogCategory,
+  CategoryCount,
+  PaginationMeta,
   getPublishedArticles,
-  fetchDynamicArticles,
+  fetchPaginatedArticles,
 } from '../data/articles';
 import CinematicMedia from './CinematicMedia';
 import ContactCtaSection from './ContactCtaSection';
@@ -18,6 +20,9 @@ interface BlogLandingProps {
   initialCategory?: string;
   initialQuery?: string;
   initialArticles?: BlogArticle[];
+  initialPagination?: PaginationMeta;
+  initialFeatured?: BlogArticle | null;
+  initialCategories?: CategoryCount[];
   onNavigate?: (path: string) => void;
   onSyncFilterParams?: (category: string, query: string) => void;
 }
@@ -68,29 +73,15 @@ export function formatPublishedWithTime(isoDate: string): string {
   return dateFormatted;
 }
 
-const INITIAL_VISIBLE_COUNT = 50;
-
-function haveArticlesChanged(current: BlogArticle[], fresh: BlogArticle[]): boolean {
-  if (current.length !== fresh.length) return true;
-  for (let i = 0; i < current.length; i++) {
-    if (
-      current[i].id !== fresh[i].id ||
-      current[i].slug !== fresh[i].slug ||
-      current[i].status !== fresh[i].status ||
-      current[i].updatedAt !== fresh[i].updatedAt ||
-      current[i].isFeatured !== fresh[i].isFeatured ||
-      current[i].title !== fresh[i].title
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
+const INITIAL_VISIBLE_COUNT = 12;
 
 export default function BlogLanding({
   initialCategory = 'All',
   initialQuery = '',
   initialArticles,
+  initialPagination,
+  initialFeatured = null,
+  initialCategories,
   onNavigate,
   onSyncFilterParams,
 }: BlogLandingProps) {
@@ -101,12 +92,18 @@ export default function BlogLanding({
     if (initialArticles && initialArticles.length > 0) return initialArticles;
     return getPublishedArticles();
   });
+  const [pagination, setPagination] = useState<PaginationMeta | null>(
+    initialPagination || null
+  );
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const hasMountedFilterRef = useRef(false);
 
   const refreshLatestArticles = useCallback(async () => {
     try {
-      const fresh = await fetchDynamicArticles();
-      if (Array.isArray(fresh) && fresh.length > 0) {
-        setAllPublished((prev) => (haveArticlesChanged(prev, fresh) ? fresh : prev));
+      const res = await fetchPaginatedArticles({ page: 1, limit: INITIAL_VISIBLE_COUNT });
+      if (res.articles.length > 0) {
+        setAllPublished(res.articles);
+        setPagination(res.pagination);
       }
     } catch {
       // Non-blocking background sync
@@ -117,73 +114,40 @@ export default function BlogLanding({
   useEffect(() => {
     if (initialArticles && initialArticles.length > 0) {
       setAllPublished((prev) => (prev === initialArticles ? prev : initialArticles));
+      if (initialPagination) setPagination(initialPagination);
       return;
     }
 
     let isCancelled = false;
-    fetchDynamicArticles().then((articles) => {
-      if (!isCancelled && articles && articles.length > 0) {
-        setAllPublished(articles);
+    fetchPaginatedArticles({ page: 1, limit: INITIAL_VISIBLE_COUNT }).then((res) => {
+      if (!isCancelled && res.articles.length > 0) {
+        setAllPublished(res.articles);
+        setPagination(res.pagination);
       }
     });
     return () => {
       isCancelled = true;
     };
-  }, [initialArticles]);
+  }, [initialArticles, initialPagination]);
 
-  // Automatic live refresh: visibilitychange, focus, storage event, and periodic 30s background check (only when visible)
+  // Listen for cross-tab/local admin publish updates without 30s background polling
   useEffect(() => {
-    let lastRefresh = Date.now();
-
-    const triggerRefreshIfStale = () => {
-      const now = Date.now();
-      if (now - lastRefresh >= 8000) {
-        lastRefresh = now;
-        refreshLatestArticles();
-      }
-    };
-
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === 'blog_published_at' || e.key === 'studio_articles_updated') {
-        lastRefresh = Date.now();
         refreshLatestArticles();
       }
     };
 
     const handleLocalUpdate = () => {
-      lastRefresh = Date.now();
       refreshLatestArticles();
     };
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        triggerRefreshIfStale();
-      }
-    };
-
-    const handleFocus = () => {
-      triggerRefreshIfStale();
-    };
-
-    // Periodic check every 30s, strictly when tab is in foreground
-    const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        lastRefresh = Date.now();
-        refreshLatestArticles();
-      }
-    }, 30000);
-
     window.addEventListener('storage', handleStorageChange);
     window.addEventListener('studio_articles_updated', handleLocalUpdate);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('focus', handleFocus);
 
     return () => {
-      window.clearInterval(interval);
       window.removeEventListener('storage', handleStorageChange);
       window.removeEventListener('studio_articles_updated', handleLocalUpdate);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('focus', handleFocus);
     };
   }, [refreshLatestArticles]);
 
@@ -239,8 +203,36 @@ export default function BlogLanding({
     }
   }, [selectedCategory, debouncedQuery, onSyncFilterParams]);
 
-  // Show all categories that actually have published content (including dynamic categories like Photography)
+  // Server-driven filtering when category or search changes
+  useEffect(() => {
+    if (!hasMountedFilterRef.current) {
+      hasMountedFilterRef.current = true;
+      return;
+    }
+
+    let isCancelled = false;
+    fetchPaginatedArticles({
+      page: 1,
+      limit: INITIAL_VISIBLE_COUNT,
+      category: selectedCategory,
+      search: debouncedQuery,
+    }).then((res) => {
+      if (!isCancelled) {
+        setAllPublished(res.articles);
+        setPagination(res.pagination);
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedCategory, debouncedQuery]);
+
+  // Show all categories that actually have published content
   const activeCategories = useMemo(() => {
+    if (initialCategories && initialCategories.length > 0) {
+      return initialCategories;
+    }
     const counts = new Map<string, number>();
     for (const article of allPublished) {
       if (article.category) {
@@ -251,14 +243,17 @@ export default function BlogLanding({
       name,
       count,
     }));
-  }, [allPublished]);
+  }, [allPublished, initialCategories]);
 
   const isFiltering = selectedCategory !== 'All' || debouncedQuery.length > 0;
 
   // Identify the single active featured article (if any)
   const featuredArticle = useMemo(() => {
-    return allPublished.find((article) => Boolean(article.isFeatured));
-  }, [allPublished]);
+    return (
+      initialFeatured ||
+      allPublished.find((article) => Boolean(article.isFeatured))
+    );
+  }, [allPublished, initialFeatured]);
 
   const filteredArticles = useMemo(() => {
     return allPublished.filter((article) => {
@@ -318,7 +313,7 @@ export default function BlogLanding({
         description="Field notes and deep-dive essays by cinematographer Anup Rawat exploring film lighting ratios, camera movement psychology, cinema optics, exposure latitude, and visual storytelling."
         canonicalPath="/blog"
         ogType="website"
-        ogImage="/images/ar-logo.png"
+        ogImage="/images/ar-logo.webp"
         breadcrumbs={[
           { name: 'Home', path: '/' },
           { name: 'The Cinematic Journal', path: '/blog' },
@@ -772,20 +767,42 @@ export default function BlogLanding({
           )}
 
           {/* Pagination / Load More */}
-          {gridArticles.length > visibleCount && (
+          {(pagination?.hasNext || gridArticles.length > visibleCount) && (
             <div className="pt-6 flex flex-col items-center justify-center gap-3">
               <p className="text-xs font-mono-tech text-[#6B625A]">
-                Showing {displayedGridArticles.length} of {gridArticles.length} archive articles
+                Showing {displayedGridArticles.length} of{' '}
+                {pagination ? pagination.total : gridArticles.length} archive articles
               </p>
               <a
-                href={`/blog?show=${visibleCount + 12}`}
-                onClick={(e) => {
+                href={`/blog?page=${(pagination?.page || 1) + 1}`}
+                onClick={async (e) => {
                   e.preventDefault();
-                  setVisibleCount((prev) => prev + 12);
+                  if (pagination?.hasNext && !isLoadingMore) {
+                    setIsLoadingMore(true);
+                    try {
+                      const nextRes = await fetchPaginatedArticles({
+                        page: pagination.page + 1,
+                        limit: pagination.limit || INITIAL_VISIBLE_COUNT,
+                        category: selectedCategory,
+                        search: debouncedQuery,
+                      });
+                      setAllPublished((prev) => {
+                        const existingIds = new Set(prev.map((a) => a.id));
+                        const uniqueNext = nextRes.articles.filter((a) => !existingIds.has(a.id));
+                        return [...prev, ...uniqueNext];
+                      });
+                      setPagination(nextRes.pagination);
+                      setVisibleCount((prev) => prev + nextRes.articles.length);
+                    } finally {
+                      setIsLoadingMore(false);
+                    }
+                  } else {
+                    setVisibleCount((prev) => prev + 12);
+                  }
                 }}
                 className="inline-flex items-center justify-center min-h-[44px] px-8 py-3 border-2 border-[#14100E] bg-[#F4EFE6] hover:bg-[#14100E] text-[#14100E] hover:text-[#F4EDE4] text-xs font-mono-tech font-semibold rounded-xl shadow-[3px_3px_0_#14100E] transition-all cursor-pointer"
               >
-                Load More Journal Entries
+                {isLoadingMore ? 'Loading Entries...' : 'Load More Journal Entries'}
               </a>
             </div>
           )}

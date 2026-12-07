@@ -102,7 +102,7 @@ export function WorkProjectsProvider({ children }) {
         setLoading(true);
         setErrorMsg("");
         try {
-            const res = await workProjectService.getProjects();
+            const res = await workProjectService.getProjects({ noCache: true });
             if (res?.success) {
                 setProjects(res.data || []);
             } else if (Array.isArray(res)) {

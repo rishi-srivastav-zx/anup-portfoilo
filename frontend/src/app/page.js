@@ -37,13 +37,13 @@ export const metadata = {
         locale: "en_US",
         images: [
             {
-                url: `${siteUrl}/images/anup_portrait.png`,
+                url: `${siteUrl}/images/anup_portrait.webp`,
                 width: 1200,
                 height: 630,
                 alt: "Anup Rawat — Cinematographer & Director of Photography",
             },
             {
-                url: `${siteUrl}/images/ar-logo.png`,
+                url: `${siteUrl}/images/ar-logo.webp`,
                 width: 1024,
                 height: 682,
                 alt: "Anup Rawat Logo",
@@ -55,7 +55,7 @@ export const metadata = {
         title: "Anup Rawat | Cinematographer & Director of Photography",
         description:
             "Contemporary Cinematographer specializing in feature films, commercials, and visual storytelling.",
-        images: [`${siteUrl}/images/anup_portrait.png`],
+        images: [`${siteUrl}/images/anup_portrait.webp`],
         creator: "@anuprawat",
     },
     robots: {
@@ -84,7 +84,7 @@ export default function Home() {
                 description:
                     "Contemporary Cinematographer & Director of Photography specializing in feature films, commercials, and visual storytelling.",
                 url: siteUrl,
-                image: `${siteUrl}/images/anup_portrait.png`,
+                image: `${siteUrl}/images/anup_portrait.webp`,
                 knowsAbout: [
                     "Cinematography",
                     "Lighting Architecture",
@@ -101,8 +101,8 @@ export default function Home() {
                 description:
                     "Cinematography and Director of Photography services for feature films, commercials, documentaries, and music videos.",
                 url: siteUrl,
-                logo: `${siteUrl}/images/ar-logo.png`,
-                image: `${siteUrl}/images/anup_portrait.png`,
+                logo: `${siteUrl}/images/ar-logo.webp`,
+                image: `${siteUrl}/images/anup_portrait.webp`,
                 priceRange: "$$$$",
                 address: {
                     "@type": "PostalAddress",

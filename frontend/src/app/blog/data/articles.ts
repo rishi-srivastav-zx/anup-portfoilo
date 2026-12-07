@@ -219,6 +219,25 @@ export function normalizeApiBlog(raw: any): BlogArticle {
   };
 }
 
+export interface PaginationMeta {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export interface PaginatedArticlesResult {
+  articles: BlogArticle[];
+  pagination: PaginationMeta;
+}
+
+export interface CategoryCount {
+  name: string;
+  count: number;
+}
+
 export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArticle | null> {
   const cleanSlug = decodeURIComponent(slug).trim();
 
@@ -227,10 +246,9 @@ export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArtic
     const timeout = setTimeout(() => controller.abort(), 10000);
     const res = await fetch(`${API_BASE_URL}/blogs/${encodeURIComponent(cleanSlug)}`, {
       signal: controller.signal,
-      cache: 'no-store',
+      next: { revalidate: 60, tags: ['blogs', `blog:${cleanSlug}`] },
       headers: {
         Accept: 'application/json',
-        'Cache-Control': 'no-cache, no-store',
       },
     });
     clearTimeout(timeout);
@@ -259,59 +277,127 @@ export async function fetchDynamicArticleBySlug(slug: string): Promise<BlogArtic
 }
 
 /**
- * Fetches published blog articles for the /blog listing page.
- *
- * Scaling note (>50 published articles):
- * The backend /api/blogs endpoint caps `limit` at 100 per request. To support
- * >50 (or >100) published articles safely without breaking existing clients,
- * loop over `pagination.totalPages` (similar to `fetchAllPublishedBlogEntries`
- * in `src/lib/sitemap/fetchers.ts`) or pass server-driven `?page=` pagination
- * from `blog/page.tsx`.
+ * Fetches a single paginated slice of published blog articles (server-driven pagination).
  */
-export async function fetchDynamicArticles(limit = 100): Promise<BlogArticle[]> {
+export async function fetchPaginatedArticles({
+  page = 1,
+  limit = 12,
+  category,
+  search,
+}: {
+  page?: number;
+  limit?: number;
+  category?: string;
+  search?: string;
+} = {}): Promise<PaginatedArticlesResult> {
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const safePage = Math.max(1, page);
+  const fallback: PaginatedArticlesResult = {
+    articles: [],
+    pagination: {
+      total: 0,
+      page: safePage,
+      limit: safeLimit,
+      totalPages: 0,
+      hasNext: false,
+      hasPrev: false,
+    },
+  };
+
   try {
-    const safeLimit = Math.min(Math.max(1, limit), 100);
-    const fetchPage = async (page: number) => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
-      try {
-        const res = await fetch(
-          `${API_BASE_URL}/blogs?page=${page}&limit=${safeLimit}&status=published`,
-          {
-            signal: controller.signal,
-            cache: 'no-store',
-            headers: {
-              Accept: 'application/json',
-              'Cache-Control': 'no-cache, no-store',
-            },
-          }
-        );
-        if (!res.ok) return null;
-        return await res.json();
-      } finally {
-        clearTimeout(timeout);
-      }
+    const params = new URLSearchParams({
+      page: String(safePage),
+      limit: String(safeLimit),
+      status: 'published',
+    });
+    if (category && category !== 'All') {
+      params.set('category', category);
+    }
+    if (search && search.trim()) {
+      params.set('search', search.trim());
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${API_BASE_URL}/blogs?${params.toString()}`, {
+      signal: controller.signal,
+      next: { revalidate: 60, tags: ['blogs'] },
+      headers: {
+        Accept: 'application/json',
+      },
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return fallback;
+    const json = await res.json();
+    if (!json || !json.success || !Array.isArray(json.data)) {
+      return fallback;
+    }
+
+    return {
+      articles: json.data.map(normalizeApiBlog),
+      pagination: json.pagination || {
+        total: json.data.length,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: 1,
+        hasNext: false,
+        hasPrev: safePage > 1,
+      },
     };
-
-    const firstJson = await fetchPage(1);
-    if (!firstJson || !firstJson.success || !Array.isArray(firstJson.data)) {
-      return [];
-    }
-
-    const allRows = [...firstJson.data];
-    const totalPages = Math.max(1, firstJson.pagination?.totalPages ?? 1);
-
-    for (let page = 2; page <= totalPages; page++) {
-      const nextJson = await fetchPage(page);
-      if (nextJson && nextJson.success && Array.isArray(nextJson.data)) {
-        allRows.push(...nextJson.data);
-      }
-    }
-
-    return allRows.map(normalizeApiBlog);
   } catch {
-    // Backend offline or error
+    return fallback;
   }
+}
 
-  return [];
+export async function fetchFeaturedArticle(): Promise<BlogArticle | null> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${API_BASE_URL}/blogs/featured`, {
+      signal: controller.signal,
+      next: { revalidate: 60, tags: ['blogs'] },
+      headers: { Accept: 'application/json' },
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return null;
+    const json = await res.json();
+    const raw = json?.featured || (Array.isArray(json?.data) ? json.data[0] : null);
+    return raw ? normalizeApiBlog(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPublishedCategories(): Promise<CategoryCount[]> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${API_BASE_URL}/blogs/categories`, {
+      signal: controller.signal,
+      next: { revalidate: 120, tags: ['blogs'] },
+      headers: { Accept: 'application/json' },
+    });
+    clearTimeout(timeout);
+
+    if (!res.ok) return [];
+    const json = await res.json();
+    if (!json?.success || !Array.isArray(json.data)) return [];
+    return json.data.map((c: { category?: string; count?: number }) => ({
+      name: String(c.category || ''),
+      count: Number(c.count || 0),
+    })).filter((c: CategoryCount) => Boolean(c.name));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Fetches published blog articles for a single page (no sequential full-catalog loop).
+ * Sitemap uses its own dedicated fetchAllPublishedBlogEntries() in src/lib/sitemap/fetchers.ts.
+ */
+export async function fetchDynamicArticles(limit = 12): Promise<BlogArticle[]> {
+  const { articles } = await fetchPaginatedArticles({ page: 1, limit });
+  return articles;
 }

@@ -15,6 +15,15 @@ interface CinematicMediaProps {
   overlayScrim?: boolean;
 }
 
+function optimizeImageKitUrl(src: string, targetWidth: number): string {
+  if (!src || !src.includes('ik.imagekit.io') || src.includes('tr=')) {
+    return src;
+  }
+  const safeWidth = Math.min(Math.max(400, targetWidth || 1200), 1600);
+  const sep = src.includes('?') ? '&' : '?';
+  return `${src}${sep}tr=w-${safeWidth},q-82,f-auto`;
+}
+
 export default function CinematicMedia({
   src,
   alt,
@@ -27,6 +36,7 @@ export default function CinematicMedia({
   overlayScrim = false,
 }: CinematicMediaProps) {
   const [hasError, setHasError] = useState(false);
+  const resolvedSrc = optimizeImageKitUrl(src, width);
 
   return (
     <figure className="m-0">
@@ -35,7 +45,7 @@ export default function CinematicMedia({
       >
         {!hasError ? (
           <img
-            src={src}
+            src={resolvedSrc}
             alt={alt}
             width={width}
             height={height}

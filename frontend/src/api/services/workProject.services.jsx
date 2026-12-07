@@ -5,9 +5,10 @@ import { ENDPOINTS } from "../constants/apiEndpoints";
 export const workProjectService = {
     /**
      * Fetch all work transit projects
+     * @param {object} [params]
      */
-    async getProjects() {
-        const response = await axiosClient.get(ENDPOINTS.WORK_PROJECTS.LIST);
+    async getProjects(params = {}) {
+        const response = await axiosClient.get(ENDPOINTS.WORK_PROJECTS.LIST, { params });
         return response.data;
     },
 

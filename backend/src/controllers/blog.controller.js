@@ -1,5 +1,6 @@
 import { blogRepository } from "../repositories/blog.repository.js";
 import { blogQueueRepository } from "../repositories/blogQueue.repository.js";
+import { blogPublishingService } from "../services/blogPublishing.service.js";
 import imageService from "../modules/image.service.js";
 import { recordCacheStatus } from "../utils/performanceTracker.js";
 
@@ -15,8 +16,8 @@ const SLUG_TAKEN =
     "An article with this URL slug already exists. Please choose a unique slug.";
 
 const CC_PRIVATE = "private, no-cache, no-store, must-revalidate";
-const CC_PUBLIC_SHORT = "public, no-cache";
-const CC_PUBLIC_LONG = "public, max-age=120, stale-while-revalidate=600";
+const CC_PUBLIC_SHORT = "public, s-maxage=60, stale-while-revalidate=300";
+const CC_PUBLIC_LONG = "public, s-maxage=120, max-age=120, stale-while-revalidate=600";
 
 // ---------- in-memory cache (sirf public/published reads ke liye) ----------
 // Har write (create/update/delete/status/featured/bulk) pe poora cache clear hota hai,
@@ -45,6 +46,13 @@ const cached = (key, loader) => {
 
 const invalidateCache = () => cache.clear();
 export const invalidateBlogCache = invalidateCache;
+
+const triggerRevalidateAsync = (slug = null) => {
+    void blogPublishingService.triggerFrontendRevalidation(slug).catch(() => {});
+};
+
+const buildListCacheKey = (q) =>
+    `list:p=${q.page}:l=${q.limit}:o=${q.offset}:c=${q.category || ""}:t=${q.tag || ""}:s=${q.search || ""}:f=${q.isFeatured ?? ""}:sb=${q.sortBy || ""}:ord=${q.order || ""}`;
 
 // ---------- response helpers ----------
 const isAdmin = (req) => req.user?.role === "admin";
@@ -293,13 +301,15 @@ const handle = (fn) => async (req, res, next) => {
 };
 
 // id valid + article exist: nahi to response bhej ke null return
-const loadBlog = async (req, res) => {
+const loadBlog = async (req, res, { metaOnly = false } = {}) => {
     const { id } = req.params;
     if (!UUID_RE.test(id)) {
         fail(res, 400, "Invalid article id");
         return null;
     }
-    const blog = await blogRepository.findById(id);
+    const blog = metaOnly
+        ? await blogRepository.findMetaById(id)
+        : await blogRepository.findById(id);
     if (!blog) {
         fail(res, 404, "Article not found");
         return null;
@@ -321,7 +331,7 @@ export const blogController = {
         const excludeQueued = isAdmin(req) && req.query.excludeQueued === "true";
         const run = () => blogRepository.findAll({ ...q, status, excludeQueued });
         const { items, total } = isPublic
-            ? await cached(`list:${JSON.stringify(q)}`, run)
+            ? await cached(buildListCacheKey(q), run)
             : await run();
 
         res.setHeader("Cache-Control", isPublic ? CC_PUBLIC_SHORT : CC_PRIVATE);
@@ -479,6 +489,9 @@ export const blogController = {
                 userId: req.user?.id || null,
             });
             invalidateCache();
+            if (blog?.status === "published") {
+                triggerRevalidateAsync(blog.slug);
+            }
             res.status(201).json({
                 success: true,
                 message: "Article created successfully",
@@ -557,6 +570,9 @@ export const blogController = {
             await blogQueueRepository.markBlogsQueuePublished(updated.id);
         }
         invalidateCache();
+        if (updated?.status === "published" || existing.status === "published") {
+            triggerRevalidateAsync(updated?.slug || existing.slug);
+        }
 
         // update success hone ke baad hi purani file delete (background me)
         if (replacesOld) cleanupInBackground(existing.featuredImageFileId);
@@ -574,7 +590,7 @@ export const blogController = {
         if (!STATUSES.includes(status))
             return fail(res, 422, `status: ${STATUSES.join(" | ")}`);
 
-        const existing = await loadBlog(req, res);
+        const existing = await loadBlog(req, res, { metaOnly: true });
         if (!existing) return;
 
         const patch = { status };
@@ -586,6 +602,7 @@ export const blogController = {
             await blogQueueRepository.markBlogsQueuePublished(existing.id);
         }
         invalidateCache();
+        triggerRevalidateAsync(updated?.slug || existing.slug);
         res.status(200).json({
             success: true,
             message: `Article ${status}`,
@@ -595,7 +612,7 @@ export const blogController = {
 
     // PATCH /api/blogs/:id/featured
     toggleFeatured: handle(async (req, res) => {
-        const existing = await loadBlog(req, res);
+        const existing = await loadBlog(req, res, { metaOnly: true });
         if (!existing) return;
 
         const nextFeatured = !existing.isFeatured;
@@ -604,6 +621,9 @@ export const blogController = {
             nextFeatured,
         );
         invalidateCache();
+        if (updated?.status === "published") {
+            triggerRevalidateAsync(updated.slug);
+        }
 
         res.status(200).json({
             success: true,
@@ -627,6 +647,7 @@ export const blogController = {
             await blogQueueRepository.markBlogsQueuePublished(ids);
         }
         invalidateCache();
+        triggerRevalidateAsync();
         res.status(200).json({
             success: true,
             message: `${count} article(s) updated`,
@@ -643,6 +664,7 @@ export const blogController = {
         const blogs = await blogRepository.findByIds(ids); // fileIds ke liye pehle fetch
         const count = await blogRepository.bulkDelete(ids);
         invalidateCache();
+        triggerRevalidateAsync();
         cleanupInBackground(blogs.map((b) => b.featuredImageFileId));
 
         res.status(200).json({
@@ -654,11 +676,14 @@ export const blogController = {
 
     // DELETE /api/blogs/:id
     deleteBlog: handle(async (req, res) => {
-        const existing = await loadBlog(req, res);
+        const existing = await loadBlog(req, res, { metaOnly: true });
         if (!existing) return;
 
         await blogRepository.delete(existing.id);
         invalidateCache();
+        if (existing.status === "published") {
+            triggerRevalidateAsync(existing.slug);
+        }
         cleanupInBackground(existing.featuredImageFileId);
 
         res.status(200).json({

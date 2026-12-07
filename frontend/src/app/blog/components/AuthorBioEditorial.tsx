@@ -31,7 +31,7 @@ export default function AuthorBioEditorial({
     window.location.href = '/#work';
   };
 
-  const avatarSrc = author?.avatar || '/images/anup_portrait.png';
+  const avatarSrc = author?.avatar || '/images/anup_portrait.webp';
   const authorName = author?.name || 'Anup Rawat';
   const authorRole = author?.role || 'Director of Photography · Visual Storyteller';
   const authorBio =

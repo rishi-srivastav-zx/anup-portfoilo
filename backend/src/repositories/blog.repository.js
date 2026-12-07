@@ -218,6 +218,22 @@ export const blogRepository = {
         return res.rows[0] || null;
     },
 
+    async findMetaById(id, client = pool) {
+        const res = await client.query(
+            `SELECT
+                b.id,
+                b.slug,
+                b.status,
+                b.is_featured AS "isFeatured",
+                b.published_at AS "publishedAt",
+                b.featured_image_file_id AS "featuredImageFileId"
+             FROM blogs b
+             WHERE b.id = $1`,
+            [id],
+        );
+        return res.rows[0] || null;
+    },
+
     /**
      * Bulk delete se pehle ImageKit fileIds nikalne ke liye
      */
@@ -449,11 +465,11 @@ export const blogRepository = {
     },
 
     /**
-     * Retrieve the single featured published blog
+     * Retrieve the single featured published blog (lightweight card projection)
      */
     async getFeatured(client = pool) {
         const res = await client.query(
-            `SELECT ${BASE_COLUMNS}
+            `SELECT ${LIST_COLUMNS}
              FROM blogs b
              WHERE b.is_featured = true AND b.status = 'published'
              ORDER BY b.published_at DESC NULLS LAST, b.created_at DESC

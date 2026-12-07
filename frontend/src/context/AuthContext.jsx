@@ -245,6 +245,19 @@ export const AuthProvider = ({ children }) => {
             return;
         }
 
+        // On non-protected public routes, skip /auth/me + /auth/refresh if no client session hint exists
+        // (avoids 2 uncached 401 serverless invocations per anonymous visitor; protected /dashboard routes always verify).
+        const isProtectedRoute =
+            typeof window !== "undefined" &&
+            window.location.pathname.startsWith("/dashboard");
+        const hasSessionHint = Boolean(cached || getAuthToken());
+
+        if (!isProtectedRoute && !hasSessionHint) {
+            setIsInitializing(false);
+            setLoading(false);
+            return;
+        }
+
         checkAuth().then(() => {
             if (isMounted) {
                 setIsInitializing(false);

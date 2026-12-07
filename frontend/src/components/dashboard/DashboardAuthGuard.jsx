@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2, ShieldAlert, RefreshCw } from "lucide-react";
@@ -15,17 +15,32 @@ export default function DashboardAuthGuard({ children }) {
     const { isAuthenticated, isInitializing, networkError, checkAuth } = useAuth();
     const router = useRouter();
     const [mounted, setMounted] = useState(false);
+    const [verifyingProtected, setVerifyingProtected] = useState(false);
+    const hasVerifiedProtectedRef = useRef(false);
 
     useEffect(() => {
         setMounted(true);
     }, []);
 
+    // If user navigated client-side from a public page (where anonymous auth probe was skipped)
+    // into /dashboard without cached state, verify HttpOnly cookie session once before redirecting.
     useEffect(() => {
-        // Only redirect once initialization is strictly complete on the client
-        if (mounted && !isInitializing && !isAuthenticated && !networkError) {
+        if (!mounted || isAuthenticated || isInitializing || networkError) return;
+        if (hasVerifiedProtectedRef.current) return;
+
+        hasVerifiedProtectedRef.current = true;
+        setVerifyingProtected(true);
+        Promise.resolve(checkAuth()).finally(() => {
+            setVerifyingProtected(false);
+        });
+    }, [mounted, isAuthenticated, isInitializing, networkError, checkAuth]);
+
+    useEffect(() => {
+        // Only redirect once initialization & protected-route verification are strictly complete
+        if (mounted && !isInitializing && !verifyingProtected && !isAuthenticated && !networkError) {
             router.replace("/login-page");
         }
-    }, [mounted, isInitializing, isAuthenticated, networkError, router]);
+    }, [mounted, isInitializing, verifyingProtected, isAuthenticated, networkError, router]);
 
     // 1. During SSR and initial client hydration, render children directly to guarantee
     // server and client HTML match identically with zero hydration mismatch
@@ -39,7 +54,7 @@ export default function DashboardAuthGuard({ children }) {
     }
 
     // 3. Client is mounted and verifying a brand-new session with NO cached user
-    if (isInitializing) {
+    if (isInitializing || verifyingProtected) {
         return (
             <div className="min-h-screen bg-[#E6DDD2] text-[#14100E] flex flex-col items-center justify-center p-6 antialiased select-none">
                 <div className="flex flex-col items-center gap-3">

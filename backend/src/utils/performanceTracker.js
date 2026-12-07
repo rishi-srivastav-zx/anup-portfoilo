@@ -248,6 +248,15 @@ export function performanceMiddleware(req, res, next) {
         const ctrlTime = Math.max(0, totalDuration - wallClockDbTime);
         const payloadKb = (store.payloadBytes / 1024).toFixed(2);
 
+        const hasSlowQuery = store.queries.some((q) => q.isSlow || q.isError);
+        const shouldLog =
+            process.env.NODE_ENV !== "production" ||
+            process.env.DEBUG_PERF === "true" ||
+            totalDuration >= 500 ||
+            hasSlowQuery;
+
+        if (!shouldLog) return;
+
         const lines = [
             `\n[API-PERFORMANCE]`,
             `Endpoint: ${store.method} ${store.url}`,

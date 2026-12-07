@@ -3,8 +3,14 @@ import { Suspense } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import BlogLanding from './components/BlogLanding';
-import { fetchDynamicArticles } from './data/articles';
+import {
+  fetchPaginatedArticles,
+  fetchFeaturedArticle,
+  fetchPublishedCategories,
+} from './data/articles';
 import { getProductionSiteUrl } from '@/lib/sitemap/config';
+
+export const revalidate = 60;
 
 const siteUrl = getProductionSiteUrl();
 
@@ -41,7 +47,7 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: `${siteUrl}/images/ar-logo.png`,
+        url: `${siteUrl}/images/ar-logo.webp`,
         width: 1024,
         height: 682,
         alt: 'Anup Rawat — Cinematographer & Visual Storyteller',
@@ -53,16 +59,22 @@ export const metadata: Metadata = {
     title: 'The Cinematic Journal — Anup Rawat',
     description:
       'Essays on cinematography, visual grammar, light architecture, and camera choreography by Anup Rawat.',
-    images: [`${siteUrl}/images/ar-logo.png`],
+    images: [`${siteUrl}/images/ar-logo.webp`],
     creator: '@anuprawat',
   },
 };
 
 export default async function BlogPage() {
-  const dynamicArticles = await fetchDynamicArticles();
-  const activeCategories = Array.from(
-    new Set(dynamicArticles.map((article) => article.category).filter(Boolean))
-  );
+  const [{ articles: dynamicArticles, pagination }, featuredArticle, categoriesData] =
+    await Promise.all([
+      fetchPaginatedArticles({ page: 1, limit: 12 }),
+      fetchFeaturedArticle(),
+      fetchPublishedCategories(),
+    ]);
+  const activeCategories =
+    categoriesData.length > 0
+      ? categoriesData.map((c) => c.name)
+      : Array.from(new Set(dynamicArticles.map((article) => article.category).filter(Boolean)));
 
   // Structured Data Schema for Blog Catalog (JSON-LD)
   const jsonLd = {
@@ -81,7 +93,7 @@ export default async function BlogPage() {
       url: `${siteUrl}/#about`,
     },
     blogPost: dynamicArticles.map((article) => {
-      const rawImg = article.featuredImage || '/images/ar-logo.png';
+      const rawImg = article.featuredImage || '/images/ar-logo.webp';
       const imgUrl = rawImg.startsWith('http')
         ? rawImg
         : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
@@ -128,7 +140,12 @@ export default async function BlogPage() {
             </div>
           }
         >
-          <BlogLanding initialArticles={dynamicArticles} />
+          <BlogLanding
+            initialArticles={dynamicArticles}
+            initialPagination={pagination}
+            initialFeatured={featuredArticle}
+            initialCategories={categoriesData}
+          />
         </Suspense>
       </main>
 

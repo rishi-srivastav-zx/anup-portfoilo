@@ -10,6 +10,28 @@ import {
 const WORK_VIDEO_FOLDER = "/portfolio/work-videos";
 const WORK_THUMBNAIL_FOLDER = "/portfolio/work-thumbnails";
 
+const CC_PUBLIC_WORK = "public, s-maxage=60, stale-while-revalidate=300";
+const CC_PRIVATE = "private, no-cache, no-store, must-revalidate";
+const CACHE_TTL_MS = 60_000;
+const workProjectsCache = new Map();
+
+const getCachedWorkProjects = (key, loader) => {
+    const hit = workProjectsCache.get(key);
+    if (hit && hit.exp > Date.now()) {
+        return hit.promise;
+    }
+    const promise = loader();
+    workProjectsCache.set(key, { promise, exp: Date.now() + CACHE_TTL_MS });
+    promise.catch(() => {
+        if (workProjectsCache.get(key)?.promise === promise) {
+            workProjectsCache.delete(key);
+        }
+    });
+    return promise;
+};
+
+export const invalidateWorkProjectsCache = () => workProjectsCache.clear();
+
 const cleanupInBackground = (fileId) => {
     if (!fileId) return;
     deleteMedia(fileId).catch((err) => {
@@ -37,7 +59,21 @@ export const handleGetUploadAuth = async (req, res, next) => {
 
 export const handleGetWorkProjects = async (req, res, next) => {
     try {
-        const projects = await workProjectRepository.getWorkProjects();
+        const isAuthenticatedOrBypass = Boolean(
+            req.headers.authorization || req.query?._t || req.query?.noCache
+        );
+
+        let projects;
+        if (isAuthenticatedOrBypass) {
+            res.setHeader("Cache-Control", CC_PRIVATE);
+            projects = await workProjectRepository.getWorkProjects();
+        } else {
+            res.setHeader("Cache-Control", CC_PUBLIC_WORK);
+            projects = await getCachedWorkProjects("work-projects:list", () =>
+                workProjectRepository.getWorkProjects()
+            );
+        }
+
         return res.json({
             success: true,
             count: projects.length,
@@ -51,7 +87,21 @@ export const handleGetWorkProjects = async (req, res, next) => {
 export const handleGetWorkProjectById = async (req, res, next) => {
     try {
         const { id } = req.params;
-        const project = await workProjectRepository.getWorkProjectById(id);
+        const isAuthenticatedOrBypass = Boolean(
+            req.headers.authorization || req.query?._t || req.query?.noCache
+        );
+
+        let project;
+        if (isAuthenticatedOrBypass) {
+            res.setHeader("Cache-Control", CC_PRIVATE);
+            project = await workProjectRepository.getWorkProjectById(id);
+        } else {
+            res.setHeader("Cache-Control", CC_PUBLIC_WORK);
+            project = await getCachedWorkProjects(`work-projects:id:${id}`, () =>
+                workProjectRepository.getWorkProjectById(id)
+            );
+        }
+
         if (!project) {
             return res.status(404).json({
                 success: false,
@@ -147,6 +197,8 @@ export const handleCreateWorkProject = async (req, res, next) => {
             is_featured,
         });
 
+        invalidateWorkProjectsCache();
+
         return res.status(201).json({
             success: true,
             message: "Work project created successfully.",
@@ -230,6 +282,7 @@ export const handleUpdateWorkProject = async (req, res, next) => {
         }
 
         const updated = await workProjectRepository.updateWorkProject(id, updateData);
+        invalidateWorkProjectsCache();
 
         // Clean up old ImageKit video asset ONLY after DB update succeeds
         if (replacedOldVideoFileId) {
@@ -268,6 +321,8 @@ export const handleDeleteWorkProject = async (req, res, next) => {
             });
         }
 
+        invalidateWorkProjectsCache();
+
         if (deleted.file_id) {
             try {
                 await deleteMedia(deleted.file_id);
@@ -296,6 +351,7 @@ export const handleReorderWorkProjects = async (req, res, next) => {
             });
         }
         const updatedList = await workProjectRepository.reorderWorkProjects(orderedIds);
+        invalidateWorkProjectsCache();
         return res.json({
             success: true,
             message: "Work projects reordered successfully.",

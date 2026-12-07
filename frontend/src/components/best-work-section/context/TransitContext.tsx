@@ -63,6 +63,38 @@ interface TransitContextValue {
 
 const TransitContext = createContext<TransitContextValue | null>(null);
 
+// Module-level deduplication prevents duplicate GET /api/work-projects calls
+// across React Strict Mode double-mounts and TransitProvider remounts.
+let inFlightWorkProjectsPromise: Promise<any> | null = null;
+let cachedWorkProjectsRes: any = null;
+let cachedWorkProjectsAt = 0;
+const CLIENT_WORK_PROJECTS_TTL_MS = 60_000;
+
+function fetchWorkProjectsDeduped() {
+  if (
+    cachedWorkProjectsRes &&
+    Date.now() - cachedWorkProjectsAt < CLIENT_WORK_PROJECTS_TTL_MS
+  ) {
+    return Promise.resolve(cachedWorkProjectsRes);
+  }
+  if (inFlightWorkProjectsPromise) {
+    return inFlightWorkProjectsPromise;
+  }
+  inFlightWorkProjectsPromise = workProjectService
+    .getProjects()
+    .then((res) => {
+      if (res?.success) {
+        cachedWorkProjectsRes = res;
+        cachedWorkProjectsAt = Date.now();
+      }
+      return res;
+    })
+    .finally(() => {
+      inFlightWorkProjectsPromise = null;
+    });
+  return inFlightWorkProjectsPromise;
+}
+
 export const TransitProvider: React.FC<{
   config?: BestWorkConfig;
   children: React.ReactNode;
@@ -82,7 +114,7 @@ export const TransitProvider: React.FC<{
       setIsLoadingProjects(true);
       setProjectsError(false);
       try {
-        const res = await workProjectService.getProjects();
+        const res = await fetchWorkProjectsDeduped();
         if (isMounted) {
           if (res?.success && Array.isArray(res.data) && res.data.length > 0) {
             const mappedProjects: ProjectConfig[] = res.data.map((item: any, idx: number) => ({

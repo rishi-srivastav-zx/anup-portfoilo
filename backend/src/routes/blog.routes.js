@@ -4,6 +4,7 @@ import { blogImportController } from "../controllers/blogImport.controller.js";
 import { blogQueueController } from "../controllers/blogQueue.controller.js";
 import { authenticate } from "../middleware/authenticate.js";
 import { authorizeRoles } from "../middleware/authorize.js";
+import { blogPublicLimiter } from "../middleware/rateLimiter.js";
 import { uploadImage, uploadFile, uploadBulkImport } from "../middleware/uploadMiddleware.js";
 import { verifyAccessToken } from "../utils/tokens.js";
 import { sessionRepository } from "../repositories/session.repository.js";
@@ -65,16 +66,16 @@ const optionalAuth = async (req, res, next) => {
 // Public routes
 // ==========================================
 // GET /api/blogs (supports query params: page, limit, category, tag, search, isFeatured, sortBy, order; admin can pass ?status=all)
-router.get("/", optionalAuth, blogController.getAllBlogs);
+router.get("/", blogPublicLimiter, optionalAuth, blogController.getAllBlogs);
 
 // GET /api/blogs/featured (featured published blogs)
-router.get("/featured", blogController.getFeaturedBlogs);
+router.get("/featured", blogPublicLimiter, blogController.getFeaturedBlogs);
 
 // GET /api/blogs/categories
-router.get("/categories", optionalAuth, blogController.getCategories);
+router.get("/categories", blogPublicLimiter, optionalAuth, blogController.getCategories);
 
 // GET /api/blogs/tags
-router.get("/tags", optionalAuth, blogController.getTags);
+router.get("/tags", blogPublicLimiter, optionalAuth, blogController.getTags);
 
 // ==========================================
 // Admin routes (Protected)
@@ -313,6 +314,6 @@ router.delete(
 // Public Dynamic Route (Must be last to avoid catching specific routes)
 // ==========================================
 // GET /api/blogs/:slug
-router.get("/:slug", optionalAuth, blogController.getBlogBySlug);
+router.get("/:slug", blogPublicLimiter, optionalAuth, blogController.getBlogBySlug);
 
 export default router;

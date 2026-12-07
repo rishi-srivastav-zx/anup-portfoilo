@@ -69,7 +69,7 @@ interface BlogPostPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 60;
 export const dynamicParams = true;
 
 export async function generateStaticParams() {
@@ -103,7 +103,7 @@ export async function generateMetadata({
   const description = article.seoDescription || article.excerpt;
   const canonical = resolveSafeArticleCanonical(article, siteUrl);
 
-  const rawImage = article.featuredImage || '/images/ar-logo.png';
+  const rawImage = article.featuredImage || '/images/ar-logo.webp';
   const resolvedImageUrl = rawImage.startsWith('http')
     ? rawImage
     : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
@@ -175,7 +175,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const canonical = resolveSafeArticleCanonical(article, siteUrl);
   const wordCount = computeArticleWordCount(article);
 
-  const rawImage = article.featuredImage || '/images/ar-logo.png';
+  const rawImage = article.featuredImage || '/images/ar-logo.webp';
   const fullImageUrl = rawImage.startsWith('http')
     ? rawImage
     : `${siteUrl}${rawImage.startsWith('/') ? '' : '/'}${rawImage}`;
