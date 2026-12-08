@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useBlogForm } from "../context/BlogFormProvider";
+import BlogHtmlContent from "@/app/blog/components/BlogHtmlContent";
 import {
   BookOpen,
   Calendar,
@@ -215,25 +216,30 @@ export default function Step6LivePreview() {
             <div className="lg:col-span-8 order-2 lg:order-1 max-w-[68ch] space-y-10">
               {/* Introduction paragraphs with Drop Cap */}
               <div className="space-y-5 text-base sm:text-lg text-[#14100E] leading-[1.8]">
-                {introduction.map((para, i) => (
-                  <p
-                    key={i}
-                    className={
-                      i === 0
-                        ? "first-letter:font-editorial first-letter:text-5xl first-letter:font-semibold first-letter:text-[#012CEB] first-letter:float-left first-letter:mr-3 first-letter:leading-none"
-                        : ""
-                    }
-                  >
-                    {para}
-                  </p>
-                ))}
+                {introduction.map((para, i) => {
+                  const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                    (para || "").trim()
+                  );
+                  return (
+                    <BlogHtmlContent
+                      key={i}
+                      as={hasBlockTag ? "div" : "p"}
+                      html={para}
+                      className={`blog-html-content ${
+                        i === 0
+                          ? "first-letter:font-editorial first-letter:text-5xl first-letter:font-semibold first-letter:text-[#012CEB] first-letter:float-left first-letter:mr-3 first-letter:leading-none"
+                          : ""
+                      }`}
+                    />
+                  );
+                })}
               </div>
 
               {/* Sections or TinyMCE Rich Content */}
               {formData.content ? (
-                <div
-                  className="space-y-4 text-base text-[#3B342F] leading-[1.8] pt-6 border-t border-[#14100E]/15 prose max-w-none"
-                  dangerouslySetInnerHTML={{ __html: formData.content }}
+                <BlogHtmlContent
+                  html={formData.content}
+                  className="blog-html-content text-base text-[#3B342F] leading-[1.8] pt-6 border-t border-[#14100E]/15"
                 />
               ) : (
                 sections.map((sec, sIdx) => (
@@ -250,9 +256,19 @@ export default function Step6LivePreview() {
                   </h2>
 
                   <div className="space-y-4 text-base text-[#3B342F] leading-[1.8]">
-                    {(sec.paragraphs || []).map((paragraph, pIdx) => (
-                      <p key={pIdx}>{paragraph}</p>
-                    ))}
+                    {(sec.paragraphs || []).map((paragraph, pIdx) => {
+                      const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                        (paragraph || "").trim()
+                      );
+                      return (
+                        <BlogHtmlContent
+                          key={pIdx}
+                          as={hasBlockTag ? "div" : "p"}
+                          html={paragraph}
+                          className="blog-html-content text-base text-[#3B342F] leading-[1.8]"
+                        />
+                      );
+                    })}
                   </div>
 
                   {/* SubSections (H3) */}
@@ -262,11 +278,19 @@ export default function Step6LivePreview() {
                         <h3 className="font-sans text-lg font-bold text-[#14100E]">
                           {sub.title}
                         </h3>
-                        {(sub.paragraphs || []).map((sp, spIdx) => (
-                          <p key={spIdx} className="text-base text-[#3B342F] leading-[1.8]">
-                            {sp}
-                          </p>
-                        ))}
+                        {(sub.paragraphs || []).map((sp, spIdx) => {
+                          const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                            (sp || "").trim()
+                          );
+                          return (
+                            <BlogHtmlContent
+                              key={spIdx}
+                              as={hasBlockTag ? "div" : "p"}
+                              html={sp}
+                              className="blog-html-content text-base text-[#3B342F] leading-[1.8]"
+                            />
+                          );
+                        })}
                       </div>
                     ))}
 

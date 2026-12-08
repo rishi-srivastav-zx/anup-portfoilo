@@ -29,6 +29,7 @@ import BlogSidebar from './BlogSidebar';
 import AuthorBioEditorial from './AuthorBioEditorial';
 import ContactCtaSection from './ContactCtaSection';
 import SEOHead from './SEOHead';
+import BlogHtmlContent from './BlogHtmlContent';
 
 interface ArticleDetailProps {
   slug: string;
@@ -477,9 +478,11 @@ export default function ArticleDetail({
 
               {/* Subtitle / Excerpt */}
               {article.excerpt && (
-                <p className="text-base sm:text-xl text-[#6B625A] leading-relaxed max-w-3xl font-sans">
-                  {article.excerpt}
-                </p>
+                <BlogHtmlContent
+                  as="p"
+                  html={article.excerpt}
+                  className="text-base sm:text-xl text-[#6B625A] leading-relaxed max-w-3xl font-sans"
+                />
               )}
             </div>
 
@@ -556,26 +559,31 @@ export default function ArticleDetail({
             <div className="lg:col-span-8 min-w-0 space-y-12">
               {/* If content exists, render content ONCE (NO duplicate sections/intro) */}
               {article.content ? (
-                <div
-                  className="prose prose-neutral max-w-none text-base sm:text-lg text-[#3B342F] leading-[1.8] space-y-6"
-                  dangerouslySetInnerHTML={{ __html: article.content }}
+                <BlogHtmlContent
+                  html={article.content}
+                  className="blog-html-content text-base sm:text-lg text-[#3B342F] leading-[1.8]"
                 />
               ) : (
                 <div className="space-y-10">
                   {article.introduction && article.introduction.length > 0 && (
                     <div className="space-y-5 text-base sm:text-lg text-[#14100E] leading-[1.8]">
-                      {article.introduction.map((para, i) => (
-                        <p
-                          key={i}
-                          className={
-                            i === 0
-                              ? 'first-letter:font-editorial first-letter:text-5xl first-letter:font-semibold first-letter:text-[#012CEB] first-letter:float-left first-letter:mr-3 first-letter:leading-none'
-                              : ''
-                          }
-                        >
-                          {para}
-                        </p>
-                      ))}
+                      {article.introduction.map((para, i) => {
+                        const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                          (para || '').trim()
+                        );
+                        return (
+                          <BlogHtmlContent
+                            key={i}
+                            as={hasBlockTag ? 'div' : 'p'}
+                            html={para}
+                            className={`blog-html-content ${
+                              i === 0
+                                ? 'first-letter:font-editorial first-letter:text-5xl first-letter:font-semibold first-letter:text-[#012CEB] first-letter:float-left first-letter:mr-3 first-letter:leading-none'
+                                : ''
+                            }`}
+                          />
+                        );
+                      })}
                     </div>
                   )}
 
@@ -594,17 +602,19 @@ export default function ArticleDetail({
                         </h2>
 
                         <div className="space-y-5 text-base text-[#3B342F] leading-[1.8]">
-                          {section.paragraphs.map((paragraph, pIdx) =>
-                            paragraph && paragraph.trim().startsWith('<') ? (
-                              <div
+                          {section.paragraphs.map((paragraph, pIdx) => {
+                            const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                              (paragraph || '').trim()
+                            );
+                            return (
+                              <BlogHtmlContent
                                 key={pIdx}
-                                className="space-y-4 prose max-w-none text-[#3B342F]"
-                                dangerouslySetInnerHTML={{ __html: paragraph }}
+                                as={hasBlockTag ? 'div' : 'p'}
+                                html={paragraph}
+                                className="blog-html-content text-base text-[#3B342F] leading-[1.8]"
                               />
-                            ) : (
-                              <p key={pIdx}>{paragraph}</p>
-                            )
-                          )}
+                            );
+                          })}
                         </div>
 
                         {section.subSections &&
@@ -613,18 +623,26 @@ export default function ArticleDetail({
                               <h3 className="font-display text-lg font-semibold text-[#14100E]">
                                 {sub.title}
                               </h3>
-                              {sub.paragraphs.map((sp, spIdx) => (
-                                <p key={spIdx} className="text-base text-[#3B342F] leading-[1.8]">
-                                  {sp}
-                                </p>
-                              ))}
+                              {sub.paragraphs.map((sp, spIdx) => {
+                                const hasBlockTag = /^<(p|div|ul|ol|h[1-6]|blockquote|table|pre)\b/i.test(
+                                  (sp || '').trim()
+                                );
+                                return (
+                                  <BlogHtmlContent
+                                    key={spIdx}
+                                    as={hasBlockTag ? 'div' : 'p'}
+                                    html={sp}
+                                    className="blog-html-content text-base text-[#3B342F] leading-[1.8]"
+                                  />
+                                );
+                              })}
                             </div>
                           ))}
 
                         {section.pullQuote && (
                           <blockquote className="my-8 p-6 sm:p-8 border-2 border-[#012CEB] bg-[#F4EFE6] rounded-2xl shadow-[3px_3px_0_#012CEB] space-y-3">
                             <p className="font-editorial italic text-xl sm:text-2xl text-[#14100E] leading-relaxed">
-                              “{section.pullQuote.text}”
+                              “<BlogHtmlContent as="fragment" html={section.pullQuote.text} />”
                             </p>
                             <footer className="text-xs font-mono-tech text-[#012CEB] font-semibold">
                               — {section.pullQuote.context}

@@ -15,6 +15,7 @@ import {
 import CinematicMedia from './CinematicMedia';
 import ContactCtaSection from './ContactCtaSection';
 import SEOHead from './SEOHead';
+import BlogHtmlContent from './BlogHtmlContent';
 
 interface BlogLandingProps {
   initialCategory?: string;
@@ -367,9 +368,11 @@ export default function BlogLanding({
                     </h2>
                   </a>
 
-                  <p className="text-base sm:text-lg text-[#6B625A] leading-relaxed max-w-xl line-clamp-3">
-                    {featuredArticle.excerpt}
-                  </p>
+                  <BlogHtmlContent
+                    as="p"
+                    html={featuredArticle.excerpt}
+                    className="text-base sm:text-lg text-[#6B625A] leading-relaxed max-w-xl line-clamp-3"
+                  />
                 </div>
 
                 <div className="pt-4 border-t border-[#14100E]/15 flex flex-wrap items-center justify-between gap-4">
@@ -737,9 +740,11 @@ export default function BlogLanding({
                         </a>
                       </h3>
 
-                      <p className="text-sm sm:text-base text-[#6B625A] leading-relaxed">
-                        {article.excerpt}
-                      </p>
+                      <BlogHtmlContent
+                        as="p"
+                        html={article.excerpt}
+                        className="text-sm sm:text-base text-[#6B625A] leading-relaxed"
+                      />
                     </div>
 
                     <div className="pt-6 flex items-center justify-between gap-4">
