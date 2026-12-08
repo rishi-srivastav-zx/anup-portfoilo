@@ -167,7 +167,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const decodedSlug = decodeURIComponent(slug);
   const article = await getArticleBySlug(decodedSlug);
 
-  if (!article) {
+  if (!article || article.status !== 'published') {
     notFound();
   }
 

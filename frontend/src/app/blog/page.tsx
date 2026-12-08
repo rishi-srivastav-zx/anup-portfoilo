@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import BlogLanding from './components/BlogLanding';
@@ -76,42 +75,64 @@ export default async function BlogPage() {
       ? categoriesData.map((c) => c.name)
       : Array.from(new Set(dynamicArticles.map((article) => article.category).filter(Boolean)));
 
-  // Structured Data Schema for Blog Catalog (JSON-LD)
+  // Structured Data Schema for Blog Catalog & Breadcrumbs (JSON-LD)
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Blog',
-    '@id': `${siteUrl}/blog#journal`,
-    name: 'The Cinematic Journal — Anup Rawat',
-    description:
-      'Essays, field notes, and visual case studies on cinematography, film lighting ratios, optics, and camera movement.',
-    url: `${siteUrl}/blog`,
-    inLanguage: 'en-US',
-    publisher: {
-      '@type': 'Person',
-      name: 'Anup Rawat',
-      jobTitle: 'Director of Photography & Visual Storyteller',
-      url: `${siteUrl}/#about`,
-    },
-    blogPost: dynamicArticles.map((article) => {
-      const rawImg = article.featuredImage || '/images/ar-logo.webp';
-      const imgUrl = rawImg.startsWith('http')
-        ? rawImg
-        : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
-      return {
-        '@type': 'BlogPosting',
-        headline: article.title,
-        description: article.seoDescription || article.excerpt,
-        url: `${siteUrl}/blog/${article.slug}`,
-        image: [imgUrl],
-        datePublished: article.publishedAt,
-        dateModified: article.updatedAt || article.publishedAt,
-        author: {
+    '@graph': [
+      {
+        '@type': 'Blog',
+        '@id': `${siteUrl}/blog#journal`,
+        name: 'The Cinematic Journal — Anup Rawat',
+        description:
+          'Essays, field notes, and visual case studies on cinematography, film lighting ratios, optics, and camera movement.',
+        url: `${siteUrl}/blog`,
+        inLanguage: 'en-US',
+        publisher: {
           '@type': 'Person',
-          name: article.author?.name || 'Anup Rawat',
+          name: 'Anup Rawat',
+          jobTitle: 'Director of Photography & Visual Storyteller',
           url: `${siteUrl}/#about`,
         },
-      };
-    }),
+        blogPost: dynamicArticles.map((article) => {
+          const rawImg = article.featuredImage || '/images/ar-logo.webp';
+          const imgUrl = rawImg.startsWith('http')
+            ? rawImg
+            : `${siteUrl}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`;
+          return {
+            '@type': 'BlogPosting',
+            headline: article.title,
+            description: article.seoDescription || article.excerpt,
+            url: `${siteUrl}/blog/${article.slug}`,
+            image: [imgUrl],
+            datePublished: article.publishedAt,
+            dateModified: article.updatedAt || article.publishedAt,
+            author: {
+              '@type': 'Person',
+              name: article.author?.name || 'Anup Rawat',
+              url: `${siteUrl}/#about`,
+            },
+          };
+        }),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${siteUrl}/blog#breadcrumb`,
+        itemListElement: [
+          {
+            '@type': 'ListItem',
+            position: 1,
+            name: 'Home',
+            item: `${siteUrl}/`,
+          },
+          {
+            '@type': 'ListItem',
+            position: 2,
+            name: 'The Cinematic Journal',
+            item: `${siteUrl}/blog`,
+          },
+        ],
+      },
+    ],
   };
 
   return (
@@ -131,22 +152,12 @@ export default async function BlogPage() {
       <Header currentPath="/blog" />
 
       <main id="main-content" className="flex-1">
-        <Suspense
-          fallback={
-            <div className="min-h-[50vh] flex items-center justify-center">
-              <div className="text-xs font-mono-tech text-[#6B625A] animate-pulse">
-                Loading The Cinematic Journal...
-              </div>
-            </div>
-          }
-        >
-          <BlogLanding
-            initialArticles={dynamicArticles}
-            initialPagination={pagination}
-            initialFeatured={featuredArticle}
-            initialCategories={categoriesData}
-          />
-        </Suspense>
+        <BlogLanding
+          initialArticles={dynamicArticles}
+          initialPagination={pagination}
+          initialFeatured={featuredArticle}
+          initialCategories={categoriesData}
+        />
       </main>
 
       <Footer categories={activeCategories} />

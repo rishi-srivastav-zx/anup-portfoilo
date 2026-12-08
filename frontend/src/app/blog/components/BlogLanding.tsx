@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, ArrowDown, Search, X, SlidersHorizontal } from 'lucide-react';
 import {
@@ -76,6 +76,22 @@ export function formatPublishedWithTime(isoDate: string): string {
 
 const INITIAL_VISIBLE_COUNT = 12;
 
+function BlogSearchParamsSync({
+  onSync,
+}: {
+  onSync: (category: string | null, query: string | null) => void;
+}) {
+  const searchParams = useSearchParams();
+  const category = searchParams ? searchParams.get('category') : null;
+  const query = searchParams ? searchParams.get('q') : null;
+
+  useEffect(() => {
+    onSync(category, query);
+  }, [category, query, onSync]);
+
+  return null;
+}
+
 export default function BlogLanding({
   initialCategory = 'All',
   initialQuery = '',
@@ -87,8 +103,6 @@ export default function BlogLanding({
   onSyncFilterParams,
 }: BlogLandingProps) {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const urlCategoryParam = searchParams ? searchParams.get('category') : null;
   const [allPublished, setAllPublished] = useState<BlogArticle[]>(() => {
     if (initialArticles && initialArticles.length > 0) return initialArticles;
     return getPublishedArticles();
@@ -153,7 +167,7 @@ export default function BlogLanding({
   }, [refreshLatestArticles]);
 
   const [selectedCategory, setSelectedCategory] = useState<string>(
-    urlCategoryParam || initialCategory || 'All'
+    initialCategory || 'All'
   );
   const [searchInput, setSearchInput] = useState<string>(initialQuery || '');
   const [debouncedQuery, setDebouncedQuery] = useState<string>(initialQuery || '');
@@ -179,10 +193,23 @@ export default function BlogLanding({
     router.push(path);
   };
 
-  // Sync props when URL changes via browser back/forward or footer category clicks
+  const handleUrlParamsSync = useCallback(
+    (category: string | null, query: string | null) => {
+      const nextCategory = category || initialCategory || 'All';
+      setSelectedCategory((prev) => (prev === nextCategory ? prev : nextCategory));
+      if (query !== null) {
+        const trimmedQuery = query.trim();
+        setSearchInput((prev) => (prev === query ? prev : query));
+        setDebouncedQuery((prev) => (prev === trimmedQuery ? prev : trimmedQuery));
+      }
+    },
+    [initialCategory]
+  );
+
+  // Sync props when initialCategory or initialQuery changes
   useEffect(() => {
-    setSelectedCategory(urlCategoryParam || initialCategory || 'All');
-  }, [urlCategoryParam, initialCategory]);
+    setSelectedCategory(initialCategory || 'All');
+  }, [initialCategory]);
 
   useEffect(() => {
     setSearchInput(initialQuery || '');
@@ -309,6 +336,9 @@ export default function BlogLanding({
 
   return (
     <>
+      <Suspense fallback={null}>
+        <BlogSearchParamsSync onSync={handleUrlParamsSync} />
+      </Suspense>
       <SEOHead
         title="The Cinematic Journal — Anup Rawat | Cinematography, Lighting & Visual Craft"
         description="Field notes and deep-dive essays by cinematographer Anup Rawat exploring film lighting ratios, camera movement psychology, cinema optics, exposure latitude, and visual storytelling."

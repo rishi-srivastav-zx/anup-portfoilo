@@ -273,7 +273,7 @@
                   <span><xsl:value-of select="count(sitemap:sitemapindex/sitemap:sitemap)" /> Child Sitemaps</span>
                 </xsl:when>
                 <xsl:otherwise>
-                  <span><xsl:value-of select="count(sitemap:urlset/sitemap:url)" /> Indexed URLs</span>
+                  <span><xsl:value-of select="count(sitemap:urlset/sitemap:url)" /> URLs in Sitemap</span>
                 </xsl:otherwise>
               </xsl:choose>
             </div>
