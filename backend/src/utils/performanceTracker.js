@@ -14,10 +14,11 @@ export function getPerfStore() {
 /**
  * Record cache hit/miss for in-memory caching
  */
-export function recordCacheStatus(status) {
+export function recordCacheStatus(status, lookupMs = 0) {
     const store = getPerfStore();
     if (store) {
         store.cacheStatus = status;
+        store.cacheLookupMs = lookupMs;
     }
 }
 
@@ -193,6 +194,7 @@ export function performanceMiddleware(req, res, next) {
         dbIntervals: [],
         queries: [],
         cacheStatus: "N/A",
+        cacheLookupMs: 0,
         payloadBytes: 0,
     };
 
@@ -231,6 +233,7 @@ export function performanceMiddleware(req, res, next) {
                 `total;dur=${durationSoFar.toFixed(1)}`,
                 `db;dur=${wallClockDbTime.toFixed(1)}`,
                 `conn;dur=${connTime.toFixed(1)}`,
+                `cache;dur=${store.cacheLookupMs.toFixed(2)}`,
                 `ctrl;dur=${ctrlTime.toFixed(1)}`,
             ].join(", ");
 
@@ -260,7 +263,7 @@ export function performanceMiddleware(req, res, next) {
         const lines = [
             `\n[API-PERFORMANCE]`,
             `Endpoint: ${store.method} ${store.url}`,
-            `Status: ${res.statusCode} | Payload: ${payloadKb} KB | Cache: ${store.cacheStatus}`,
+            `Status: ${res.statusCode} | Payload: ${payloadKb} KB | Cache: ${store.cacheStatus} (${store.cacheLookupMs.toFixed(2)}ms)`,
             `Connection: ${connTime.toFixed(1)}ms`,
             `Query (Sum): ${querySum.toFixed(1)}ms (${store.queryCount} queries)`,
             `DB Wall-Clock Span: ${wallClockDbTime.toFixed(1)}ms`,

@@ -130,8 +130,9 @@ export default function ContactCtaSection({ onNavigate }: ContactCtaSectionProps
 
   return (
     <section
+      id="contact-cta-form"
       aria-labelledby="cinematic-contact-cta-heading"
-      className="border-t border-[#14100E]/15 bg-[#E6DDD2] text-[#14100E] relative overflow-hidden"
+      className="scroll-mt-20 border-t border-[#14100E]/15 bg-[#E6DDD2] text-[#14100E] relative overflow-hidden"
     >
       {/* Subtle background ambient grain & optical glow */}
       <div

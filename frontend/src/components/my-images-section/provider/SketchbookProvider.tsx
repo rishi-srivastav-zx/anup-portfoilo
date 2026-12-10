@@ -34,6 +34,7 @@ interface SketchbookContextType {
     isIndexDrawerOpen: boolean;
     generatedSrcDoc: string | undefined;
     isHydrated: boolean;
+    isPagesReady: boolean;
 
     // Navigation
     goToPage: (index: number) => void;
@@ -85,6 +86,7 @@ export function SketchbookProvider({
     const [metadata, setMetadata] = useState<SketchbookMetadata>(DEFAULT_SKETCHBOOK_METADATA);
 
     const [isHydrated, setIsHydrated] = useState<boolean>(false);
+    const [isPagesReady, setIsPagesReady] = useState<boolean>(false);
     const [activePaletteId, setActivePaletteId] = useState<string>("classic-ink");
     const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
     const [isControlsOpen, setIsControlsOpen] = useState<boolean>(false);
@@ -185,6 +187,10 @@ export function SketchbookProvider({
                 }
             } catch (err) {
                 console.log("Using initial fallback plates:", err);
+            } finally {
+                if (!isCancelled) {
+                    setIsPagesReady(true);
+                }
             }
         };
         loadPlates();
@@ -250,8 +256,9 @@ export function SketchbookProvider({
     // Generated srcDoc disabled in favor of native live window.setPages sync
     const generatedSrcDoc = undefined;
 
-    // Keep live iframe synchronized when pages change
+    // Keep live iframe synchronized when pages change (only after API/fallback state is resolved)
     useEffect(() => {
+        if (!isPagesReady) return;
         try {
             const win = frameRef.current?.contentWindow as any;
             if (win && typeof win.setPages === "function" && pages.length > 0) {
@@ -260,7 +267,7 @@ export function SketchbookProvider({
         } catch {
             // ignore
         }
-    }, [pages]);
+    }, [pages, isPagesReady]);
 
     // Listen for page changes from inside the iframe (clicks, taps, flips)
     useEffect(() => {
@@ -427,6 +434,7 @@ export function SketchbookProvider({
         isIndexDrawerOpen,
         generatedSrcDoc,
         isHydrated,
+        isPagesReady,
         goToPage,
         nextPage,
         prevPage,

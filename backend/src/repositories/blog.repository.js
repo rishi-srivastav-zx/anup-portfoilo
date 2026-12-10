@@ -184,22 +184,30 @@ export const blogRepository = {
         const sortCol = SORT_COLUMNS[sortBy] || SORT_COLUMNS.publishedAt;
         const dir = String(order).toLowerCase() === "asc" ? "ASC" : "DESC";
 
-        const [list, count] = await Promise.all([
-            client.query(
-                `SELECT ${LIST_COLUMNS}
+        const listSql = `SELECT ${LIST_COLUMNS}, COUNT(*) OVER()::int AS "_totalCount"
                  FROM blogs b
                  ${whereClause}
                  ORDER BY ${sortCol} ${dir}, b.created_at DESC
-                 LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
-                [...params, limit, offset],
-            ),
-            client.query(
+                 LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+
+        const listRes = await client.query(listSql, [...params, limit, offset]);
+
+        let total = 0;
+        let items = listRes.rows;
+
+        if (items.length > 0) {
+            total = items[0]._totalCount;
+            items = items.map(({ _totalCount, ...rest }) => rest);
+        } else if (offset > 0) {
+            // Only query total separately when an out-of-range page returns 0 rows
+            const countRes = await client.query(
                 `SELECT COUNT(*)::int AS total FROM blogs b ${whereClause}`,
                 params,
-            ),
-        ]);
+            );
+            total = countRes.rows[0].total;
+        }
 
-        return { items: list.rows, total: count.rows[0].total };
+        return { items, total };
     },
 
     async findBySlug(slug, client = pool) {
@@ -208,6 +216,84 @@ export const blogRepository = {
             [slug],
         );
         return res.rows[0] || null;
+    },
+
+    /**
+     * Retrieve a blog by slug along with related articles and prev/next navigation
+     * in a single database round-trip using CTEs.
+     */
+    async findBundleBySlug(slug, relatedLimit = 3, client = pool) {
+        const res = await client.query(
+            `WITH target AS (
+                SELECT ${BASE_COLUMNS}
+                FROM blogs b
+                WHERE b.slug = $1
+            ),
+            related_rows AS (
+                SELECT ${CARD_COLUMNS}
+                FROM blogs b, target t
+                WHERE t.status = 'published'
+                  AND b.status = 'published'
+                  AND b.id <> t.id
+                  AND (b.category = t.category OR b.tags && COALESCE(t.tags, '{}'::text[]))
+                ORDER BY
+                    (SELECT COUNT(*) FROM unnest(b.tags) tag_el WHERE tag_el = ANY(COALESCE(t.tags, '{}'::text[]))) DESC,
+                    b.published_at DESC NULLS LAST
+                LIMIT $2
+            ),
+            prev_post AS (
+                SELECT ${ADJ_COLS}
+                FROM blogs b, target t
+                WHERE t.status = 'published'
+                  AND t."publishedAt" IS NOT NULL
+                  AND b.status = 'published'
+                  AND b.published_at < t."publishedAt"
+                ORDER BY b.published_at DESC
+                LIMIT 1
+            ),
+            next_post AS (
+                SELECT ${ADJ_COLS}
+                FROM blogs b, target t
+                WHERE t.status = 'published'
+                  AND t."publishedAt" IS NOT NULL
+                  AND b.status = 'published'
+                  AND b.published_at > t."publishedAt"
+                ORDER BY b.published_at ASC
+                LIMIT 1
+            )
+            SELECT
+                t.*,
+                COALESCE(
+                    (SELECT json_agg(r.*) FROM related_rows r),
+                    '[]'::json
+                ) AS "_related",
+                (SELECT row_to_json(p.*) FROM prev_post p) AS "_prev",
+                (SELECT row_to_json(n.*) FROM next_post n) AS "_next"
+            FROM target t`,
+            [slug, relatedLimit],
+        );
+
+        const row = res.rows[0];
+        if (!row) {
+            return { blog: null, related: [], adjacent: { prev: null, next: null } };
+        }
+
+        const { _related, _prev, _next, ...blog } = row;
+        const related = Array.isArray(_related)
+            ? _related.map((item) => ({
+                  ...item,
+                  publishedAt: item.publishedAt ? new Date(item.publishedAt) : null,
+              }))
+            : [];
+
+        return {
+            blog,
+            related,
+            adjacent: {
+                prev: _prev || null,
+                next: _next || null,
+            },
+        };
     },
 
     async findById(id, client = pool) {

@@ -30,6 +30,15 @@ const BLOCKED_TAGS_WITH_CONTENT = new Set([
   'form',
 ]);
 
+const TABLE_STRUCTURAL_TAGS = new Set([
+  'table',
+  'thead',
+  'tbody',
+  'tfoot',
+  'tr',
+  'colgroup',
+]);
+
 const ALLOWED_TAGS = new Set([
   'a',
   'abbr',
@@ -217,7 +226,10 @@ function tokenizeAndBuildTree(html: string): HtmlNode[] {
 
     if (matchIndex > lastIndex && blockedDepth === 0) {
       const textChunk = html.slice(lastIndex, matchIndex);
-      if (textChunk) {
+      const parentTag = stack[stack.length - 1].tag;
+      const isTableWhitespace =
+        parentTag && TABLE_STRUCTURAL_TAGS.has(parentTag) && /^\s+$/.test(textChunk);
+      if (textChunk && !isTableWhitespace) {
         stack[stack.length - 1].children!.push({
           type: 'text',
           text: decodeHtmlEntities(textChunk),
@@ -290,7 +302,10 @@ function tokenizeAndBuildTree(html: string): HtmlNode[] {
 
   if (lastIndex < html.length && blockedDepth === 0) {
     const trailing = html.slice(lastIndex);
-    if (trailing) {
+    const parentTag = stack[stack.length - 1].tag;
+    const isTableWhitespace =
+      parentTag && TABLE_STRUCTURAL_TAGS.has(parentTag) && /^\s+$/.test(trailing);
+    if (trailing && !isTableWhitespace) {
       stack[stack.length - 1].children!.push({
         type: 'text',
         text: decodeHtmlEntities(trailing),

@@ -9,16 +9,20 @@ export function Scene() {
         registerFrame,
         currentPageIndex,
         pages,
+        isPagesReady,
         toggleIndexDrawer,
     } = useSketchbook();
     const containerRef = useRef<HTMLDivElement>(null);
     const pagesRef = useRef(pages);
     pagesRef.current = pages;
+    const isPagesReadyRef = useRef(isPagesReady);
+    isPagesReadyRef.current = isPagesReady;
     const currentPageIndexRef = useRef(currentPageIndex);
     currentPageIndexRef.current = currentPageIndex;
 
-    // Keep live iframe synchronized when dynamic pages change
+    // Keep live iframe synchronized when dynamic pages change (after initial API resolution)
     useEffect(() => {
+        if (!isPagesReady) return;
         try {
             const frame = containerRef.current?.querySelector("iframe");
             const win = frame?.contentWindow as any;
@@ -28,7 +32,7 @@ export function Scene() {
         } catch {
             // guard
         }
-    }, [pages]);
+    }, [pages, isPagesReady]);
 
     // Forward wheel events from inside the iframe to parent window via native WheelEvent
     // so Lenis smooth scrolling receives and animates it with standard inertia and lerp
@@ -186,12 +190,20 @@ export function Scene() {
                     }
                 }
 
-                // Initial page and dynamic plates sync on mount
-                if (win && typeof win.setPages === "function" && Array.isArray(pagesRef.current) && pagesRef.current.length > 0) {
-                    win.setPages(pagesRef.current);
-                }
-                if (win && typeof win.goTo === "function" && currentPageIndexRef.current > 0) {
-                    win.goTo(currentPageIndexRef.current);
+                // Coordinate initial boot so iframe avoids downloading fallback plates while API is in flight
+                if (win) {
+                    win.__SKETCHBOOK_AWAIT_API = !isPagesReadyRef.current;
+                    if (
+                        isPagesReadyRef.current &&
+                        typeof win.setPages === "function" &&
+                        Array.isArray(pagesRef.current) &&
+                        pagesRef.current.length > 0
+                    ) {
+                        win.setPages(pagesRef.current);
+                    }
+                    if (typeof win.goTo === "function" && currentPageIndexRef.current > 0) {
+                        win.goTo(currentPageIndexRef.current);
+                    }
                 }
             } catch {
                 // guard

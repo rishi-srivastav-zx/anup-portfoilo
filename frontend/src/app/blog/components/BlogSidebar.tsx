@@ -7,10 +7,7 @@ import {
   Mail,
   MessageCircle,
   Clapperboard,
-  Film,
-  Sparkles,
 } from 'lucide-react';
-import { SELECTED_WORKS } from '../data/portfolio';
 import ProjectInquiryModal from './ProjectInquiryModal';
 
 const PORTFOLIO_EMAIL = process.env.NEXT_PUBLIC_PORTFOLIO_EMAIL || 'Anooprawat123123@gmail.com';
@@ -26,13 +23,22 @@ export default function BlogSidebar({ onNavigate, className = '' }: BlogSidebarP
   const [isInquiryModalOpen, setIsInquiryModalOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
 
-  // Top 2 selected portfolio projects (compact to fit comfortably within viewport while sticky)
-  const featuredWorks = SELECTED_WORKS.slice(0, 2);
+  const handleScrollToContactForm = () => {
+    const target = document.getElementById('contact-cta-form');
+    if (target) {
+      const lenis = (window as unknown as { lenis?: { scrollTo: (el: HTMLElement, opts?: Record<string, unknown>) => void } }).lenis;
+      if (lenis && typeof lenis.scrollTo === 'function') {
+        lenis.scrollTo(target, { duration: 1.1, offset: -64 });
+      } else {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
+    }
 
-  const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (onNavigate) {
-      e.preventDefault();
-      onNavigate(path);
+      onNavigate('/#contact');
+    } else {
+      setIsInquiryModalOpen(true);
     }
   };
 
@@ -113,72 +119,63 @@ export default function BlogSidebar({ onNavigate, className = '' }: BlogSidebarP
           </div>
         </motion.div>
 
-        {/* 2. FEATURED WORK SECTION */}
+        {/* 2. BOOK A SHOOT PROMO CARD (Replaces Selected Works) */}
         <motion.div
           initial={{ opacity: 0, y: shouldReduceMotion ? 0 : 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="border-2 border-[#14100E] bg-[#F4EFE6] rounded-2xl p-6 shadow-[4px_4px_0_#14100E] space-y-5"
+          className="relative border-2 border-[#14100E] bg-[#F4EFE6] rounded-2xl p-4 sm:p-5 shadow-[4px_4px_0_#14100E] overflow-hidden"
         >
-          {/* Header Row */}
-          <div className="flex items-center justify-between gap-3 border-b border-[#14100E]/15 pb-3.5">
-            <div className="flex items-center gap-2">
-              <Film className="w-4 h-4 text-[#012CEB]" />
-              <h4 className="font-editorial text-lg sm:text-xl font-bold text-[#14100E]">
-                Selected Works
-              </h4>
-            </div>
+          {/* Subtle corner arc accent */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 -right-10 w-32 h-32 rounded-full border-[14px] border-[#14100E]/[0.04]"
+          />
 
-            <a
-              href="/#work"
-              onClick={(e) => handleLinkClick(e, '/#work')}
-              className="text-xs font-mono-tech font-semibold text-[#012CEB] hover:text-[#14100E] inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <span>View All</span>
-              <span aria-hidden="true">→</span>
-            </a>
+          {/* Top Camera Image */}
+          <div className="relative aspect-[570/460] w-full rounded-xl overflow-hidden bg-[#14100E] border border-[#14100E]/15">
+            <img
+              src="/images/book-a-shoot-camera.jpg"
+              alt="Let's work together — Sony cinema camera mounted on a tripod overlooking mountains at sunset"
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
           </div>
 
-          {/* Project List */}
-          <div className="space-y-3.5">
-            {featuredWorks.map((work) => (
-              <a
-                key={work.id}
-                href="/#work"
-                onClick={(e) => handleLinkClick(e, '/#work')}
-                className="group block border border-[#14100E]/15 hover:border-[#14100E] bg-[#E6DDD2]/60 hover:bg-[#E6DDD2] rounded-xl p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xs cursor-pointer"
-              >
-                {/* Thumbnail Frame */}
-                <div className="relative aspect-[16/10] rounded-lg overflow-hidden bg-[#14100E] mb-2.5 border border-[#14100E]/10">
-                  <img
-                    src={work.image}
-                    alt={work.imageAlt || work.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#14100E]/60 via-transparent to-transparent"
-                  />
-                  <span className="absolute bottom-1.5 left-2 text-[10px] font-mono-tech text-white/90 font-medium">
-                    {work.year} · {work.aspectRatio}
-                  </span>
-                </div>
+          {/* Card Content */}
+          <div className="relative z-10 pt-5 px-1.5 pb-1 space-y-3">
+            <p className="text-[11px] font-mono-tech uppercase tracking-[0.2em] text-[#6B625A] font-semibold">
+              BOOK A SHOOT
+            </p>
 
-                {/* Category & Title */}
-                <div className="space-y-1">
-                  <p className="text-[10px] font-mono-tech uppercase tracking-wider text-[#6B625A] font-semibold">
-                    {work.category}
-                  </p>
-                  <div className="flex items-center justify-between gap-2">
-                    <h5 className="font-editorial font-bold text-sm sm:text-base text-[#14100E] group-hover:text-[#012CEB] transition-colors line-clamp-1">
-                      {work.title}
-                    </h5>
-                    <ArrowUpRight className="w-4 h-4 text-[#14100E]/50 group-hover:text-[#012CEB] transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0" />
-                  </div>
-                </div>
-              </a>
-            ))}
+            <h4
+              className="font-editorial text-2xl sm:text-[1.75rem] font-semibold text-[#14100E] leading-[1.12] tracking-tight"
+              style={{ textWrap: 'balance' }}
+            >
+              Let&apos;s Plan Your Next Shoot.
+            </h4>
+
+            <p className="text-sm text-[#6B625A] leading-relaxed font-sans">
+              From films and commercials to music videos and documentaries — let&apos;s bring your
+              vision to life together.
+            </p>
+
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleScrollToContactForm}
+                className="group inline-flex items-center gap-3 text-sm font-semibold text-[#14100E] hover:text-[#012CEB] transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#012CEB]/40 rounded"
+              >
+                <span className="border-b border-[#14100E]/30 group-hover:border-[#012CEB] pb-0.5 transition-colors">
+                  Get in Touch
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="inline-block w-8 h-px bg-[#14100E]/45 group-hover:w-11 group-hover:bg-[#012CEB] transition-all duration-200"
+                />
+                <ArrowUpRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </button>
+            </div>
           </div>
         </motion.div>
       </div>

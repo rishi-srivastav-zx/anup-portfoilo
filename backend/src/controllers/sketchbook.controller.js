@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import * as sketchbookRepository from "../repositories/sketchbook.repository.js";
 import { uploadMedia, deleteMedia } from "../modules/image.service.js";
 import { recordCacheStatus } from "../utils/performanceTracker.js";
@@ -10,18 +11,23 @@ const CC_PUBLIC_SKETCHBOOK = "public, s-maxage=60, stale-while-revalidate=600";
 const CC_PRIVATE = "private, no-cache, no-store, must-revalidate";
 
 // In-memory cache for public unauthenticated reads within the same instance
-const CACHE_TTL_MS = 30_000;
+// Every upload, delete, and reorder calls invalidateSketchbookCache()
+const CACHE_TTL_MS = 300_000;
 const cache = new Map();
 
 const getCached = (key, loader) => {
+    const t0 = performance.now();
     const hit = cache.get(key);
     if (hit && hit.exp > Date.now()) {
-        recordCacheStatus("HIT (In-Memory)");
+        recordCacheStatus("HIT (In-Memory)", performance.now() - t0);
         return hit.promise;
     }
+    if (hit) {
+        cache.delete(key);
+    }
 
-    recordCacheStatus("MISS (Database)");
     const promise = loader();
+    recordCacheStatus("MISS (Database)", performance.now() - t0);
     cache.set(key, { promise, exp: Date.now() + CACHE_TTL_MS });
     promise.catch(() => {
         if (cache.get(key)?.promise === promise) cache.delete(key);

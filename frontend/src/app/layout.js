@@ -95,6 +95,7 @@ export default function RootLayout({ children }) {
                     }}
                 />
 
+                <link rel="preconnect" href="https://ik.imagekit.io" crossOrigin="anonymous" />
                 <link rel="icon" href="/favicon.ico" sizes="any" />
                 <link rel="icon" href="/favicon.webp" type="image/webp" />
                 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

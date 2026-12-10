@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { blogRepository } from "../repositories/blog.repository.js";
 import { blogQueueRepository } from "../repositories/blogQueue.repository.js";
 import { blogPublishingService } from "../services/blogPublishing.service.js";
@@ -22,25 +23,34 @@ const CC_PUBLIC_LONG = "public, s-maxage=120, max-age=120, stale-while-revalidat
 // ---------- in-memory cache (sirf public/published reads ke liye) ----------
 // Har write (create/update/delete/status/featured/bulk) pe poora cache clear hota hai,
 // isliye response data same rehta hai, bas DB hit kam hota hai.
-const CACHE_TTL = 30_000;
+const CACHE_TTL = 300_000;
 const CACHE_MAX = 500;
 const cache = new Map();
 
-const cached = (key, loader) => {
+const cached = (key, loader, { shouldCache } = {}) => {
+    const t0 = performance.now();
     const hit = cache.get(key);
     if (hit && hit.exp > Date.now()) {
-        recordCacheStatus("HIT (In-Memory)");
+        recordCacheStatus("HIT (In-Memory)", performance.now() - t0);
         return hit.promise;
     }
+    if (hit) {
+        cache.delete(key);
+    }
 
-    recordCacheStatus("MISS (Database)");
     const promise = loader();
+    recordCacheStatus("MISS (Database)", performance.now() - t0);
     if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
     cache.set(key, { promise, exp: Date.now() + CACHE_TTL });
-    // fail hua to cache me na rahe
-    promise.catch(() => {
-        if (cache.get(key)?.promise === promise) cache.delete(key);
-    });
+    promise
+        .then((result) => {
+            if (shouldCache && !shouldCache(result) && cache.get(key)?.promise === promise) {
+                cache.delete(key);
+            }
+        })
+        .catch(() => {
+            if (cache.get(key)?.promise === promise) cache.delete(key);
+        });
     return promise;
 };
 
@@ -243,19 +253,8 @@ const uniqueSlug = async (base, excludeId = null) => {
     return slug;
 };
 
-// slug se article + related + adjacent (published ho to) -- ek hi jagah
-const loadArticleBundle = async (slug) => {
-    const blog = await blogRepository.findBySlug(slug);
-    let related = [];
-    let adjacent = { prev: null, next: null };
-    if (blog && blog.status === "published") {
-        [related, adjacent] = await Promise.all([
-            blogRepository.findRelated(blog, 3),
-            blogRepository.getAdjacent(blog.publishedAt),
-        ]);
-    }
-    return { blog, related, adjacent };
-};
+// slug se article + related + adjacent (published ho to) -- single SQL round-trip
+const loadArticleBundle = (slug) => blogRepository.findBundleBySlug(slug, 3);
 
 // ---------- media helpers ----------
 // Cleanup best-effort hai: fail ho to request fail nahi hoti, bas log hota hai
@@ -396,7 +395,9 @@ export const blogController = {
 
         const { blog, related, adjacent } = admin
             ? await loadArticleBundle(slug)
-            : await cached(`slug:${slug}`, () => loadArticleBundle(slug));
+            : await cached(`slug:${slug}`, () => loadArticleBundle(slug), {
+                  shouldCache: (res) => Boolean(res?.blog && res.blog.status === "published"),
+              });
 
         if (!blog || (blog.status === "draft" && !admin))
             return fail(res, 404, "Article not found");

@@ -418,6 +418,15 @@ body.lenis-scrolling iframe,
   background: #012CEB;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* --- Footer Section Cinematic Utilities --- */
 .font-brush { font-family: 'Montserrat', sans-serif; }
 .font-signature { font-family: 'Montserrat', sans-serif; }

@@ -50,7 +50,7 @@ function SketchbookSectionContent() {
         <section
             ref={sectionRef}
             id="my-images-section"
-            className="relative w-full h-[560px] sm:h-[660px] md:h-[100dvh] md:min-h-[500px] overflow-hidden select-none z-10 font-sans transition-colors duration-500"
+            className="relative w-full min-h-[560px] sm:min-h-[660px] md:h-[100dvh] md:min-h-[540px] overflow-x-clip select-none z-10 font-sans transition-colors duration-500"
             style={{ backgroundColor: activePalette?.paperColor || "#E6DDD2" }}
             aria-label="Visual Chronicles & Photographic Archive"
         >
@@ -62,9 +62,9 @@ function SketchbookSectionContent() {
             {/* Seamless ambient transition to Best Work Section (#010204 dark) */}
             <div className="absolute bottom-0 left-0 right-0 h-16 pointer-events-none z-20 bg-gradient-to-t from-[#010204]/40 via-transparent to-transparent" />
 
-            {/* Botanical Watercolor Paper Canvas Ground */}
+            {/* Botanical Watercolor Paper Canvas Ground (desktop only to avoid mobile extra image transfer) */}
             <div
-                className="absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-100 transition-opacity duration-700"
+                className="hidden md:block absolute inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat opacity-100 transition-opacity duration-700"
                 style={{ backgroundImage: `url('/images/botanical_sketchbook_bg.webp')` }}
                 aria-hidden="true"
             />

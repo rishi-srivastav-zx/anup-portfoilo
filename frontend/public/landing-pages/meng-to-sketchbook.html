@@ -87,6 +87,16 @@
                     cover no-repeat;
                 opacity: 1;
             }
+            @media (max-width: 768px) {
+                .wash {
+                    background: radial-gradient(
+                        ellipse at 50% 40%,
+                        #efe7db 0%,
+                        #e6ddd2 65%,
+                        #dcd1c3 100%
+                    );
+                }
+            }
             .wash:after {
                 content: "";
                 position: absolute;
@@ -411,10 +421,17 @@
             }
             .sb-book {
                 position: relative;
-                width: 100%;
-                aspect-ratio: 1760/1240;
+                width: var(--bw, 100%);
+                height: var(--bh, auto);
+                min-height: 220px;
                 transform-style: preserve-3d;
                 z-index: 1;
+                transition: width 0.24s ease, height 0.24s ease;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .sb-book {
+                    transition: none;
+                }
             }
 
             /* The book sits on a surface, so its shadow is a soft pool underneath —
@@ -478,8 +495,41 @@
             .sb-full img {
                 width: 100%;
                 height: 100%;
-                object-fit: cover;
+                object-fit: contain;
                 display: block;
+                transition: opacity 0.22s ease;
+            }
+            .sb-loading {
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                background: linear-gradient(
+                    110deg,
+                    rgba(230, 221, 210, 0.4) 25%,
+                    rgba(245, 239, 230, 0.75) 50%,
+                    rgba(230, 221, 210, 0.4) 75%
+                );
+                background-size: 200% 100%;
+                animation: sbShimmer 1.4s ease-in-out infinite;
+                pointer-events: none;
+                z-index: 2;
+            }
+            .sb-loading-dot {
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                border: 2px solid rgba(43, 39, 33, 0.18);
+                border-top-color: #9a6a3e;
+                animation: sbSpin 0.8s linear infinite;
+            }
+            @keyframes sbShimmer {
+                0% { background-position: 200% 0; }
+                100% { background-position: -200% 0; }
+            }
+            @keyframes sbSpin {
+                to { transform: rotate(360deg); }
             }
             /* Realistic book gutter / spine fold shadow down the center */
             .sb-full::after {
@@ -520,8 +570,8 @@
                 position: absolute;
                 top: 0;
                 width: var(--bw, 100%);
-                height: 100%;
-                object-fit: cover;
+                height: var(--bh, 100%);
+                object-fit: contain;
                 max-width: none;
                 display: block;
             }
@@ -652,7 +702,8 @@
                 backface-visibility: hidden;
                 -webkit-backface-visibility: hidden;
                 background-repeat: no-repeat;
-                background-size: var(--bw, 0px) 100%;
+                background-size: var(--bw, 0px) var(--bh, 100%);
+                background-position-y: center;
             }
             .face.back {
                 transform: rotateY(180deg);
@@ -1370,6 +1421,10 @@
                 .curl,
                 .strip {
                     transform-style: flat;
+                    will-change: auto;
+                }
+                .zoomwrap {
+                    display: none !important;
                 }
                 .top:before,
                 .chapter-pill,
@@ -1391,21 +1446,6 @@
         <div class="wash" aria-hidden="true"></div>
         <main class="page home">
             <section id="sketchbook" class="hero">
-                <img
-                    class="botany l"
-                    src="/landing-pages/meng-to-sketchbook/botany-left.png"
-                    onerror="if(this.src!=='meng-to-sketchbook/botany-left.png')this.src='meng-to-sketchbook/botany-left.png';"
-                    alt=""
-                    aria-hidden="true"
-                />
-                <img
-                    class="botany r"
-                    src="/landing-pages/meng-to-sketchbook/botany-right.png"
-                    onerror="if(this.src!=='meng-to-sketchbook/botany-right.png')this.src='meng-to-sketchbook/botany-right.png';"
-                    alt=""
-                    aria-hidden="true"
-                />
-
                 <div class="chapter-bridge">
                     <div class="chapter-pill">
                         <span class="chapter-dot"></span>
@@ -1568,7 +1608,73 @@
    ===================================================================== */
             const Q = new URLSearchParams(location.search);
             const isMobileScreen = typeof window !== "undefined" && window.innerWidth <= 768;
+            const isCoarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
             const DIR = isMobileScreen ? "meng-to-sketchbook/mobile/" : "meng-to-sketchbook/";
+
+            // Inject decorative botanical images ONLY on desktop viewports (> 900px) so mobile never downloads hidden assets
+            if (typeof window !== "undefined" && window.innerWidth > 900) {
+                const heroEl = document.getElementById("sketchbook");
+                if (heroEl) {
+                    const bL = document.createElement("img");
+                    bL.className = "botany l";
+                    bL.src = "/landing-pages/meng-to-sketchbook/botany-left.png";
+                    bL.alt = "";
+                    bL.setAttribute("aria-hidden", "true");
+                    bL.onerror = function () { if (!this.src.endsWith("meng-to-sketchbook/botany-left.png")) this.src = "meng-to-sketchbook/botany-left.png"; };
+
+                    const bR = document.createElement("img");
+                    bR.className = "botany r";
+                    bR.src = "/landing-pages/meng-to-sketchbook/botany-right.png";
+                    bR.alt = "";
+                    bR.setAttribute("aria-hidden", "true");
+                    bR.onerror = function () { if (!this.src.endsWith("meng-to-sketchbook/botany-right.png")) this.src = "meng-to-sketchbook/botany-right.png"; };
+
+                    heroEl.insertBefore(bR, heroEl.firstChild);
+                    heroEl.insertBefore(bL, heroEl.firstChild);
+                }
+            }
+
+            // Network & ImageKit responsive URL helpers
+            let observedSlowNetwork = false;
+            function isSlowNetwork() {
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (conn) {
+                    if (conn.saveData) return true;
+                    if (conn.effectiveType === "slow-2g" || conn.effectiveType === "2g" || conn.effectiveType === "3g") return true;
+                    if (typeof conn.downlink === "number" && conn.downlink > 0 && conn.downlink < 1.5) return true;
+                }
+                return observedSlowNetwork;
+            }
+            function buildOptimizedUrl(rawUrl, forZoom) {
+                if (!rawUrl || typeof rawUrl !== "string") return "";
+                if (!rawUrl.includes("ik.imagekit.io/")) return rawUrl;
+                if (forZoom) return rawUrl;
+                try {
+                    const u = new URL(rawUrl);
+                    const parts = u.pathname.split("/").filter(Boolean);
+                    if (parts.length < 2) return rawUrl;
+                    const endpoint = parts[0];
+                    const rest = parts[1].startsWith("tr:") ? parts.slice(2) : parts.slice(1);
+                    if (rest.length === 0) return rawUrl;
+                    const vw = window.innerWidth || 390;
+                    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                    const slow = isSlowNetwork();
+                    let tr;
+                    if (isMobileScreen || vw <= 768) {
+                        const targetW = slow ? 720 : Math.min(900, Math.max(640, Math.round(vw * dpr)));
+                        const q = slow ? 72 : 78;
+                        tr = "tr:w-" + targetW + ",q-" + q + ",f-auto,c-at_max";
+                    } else {
+                        const targetW = slow ? 1200 : 1600;
+                        const q = slow ? 76 : 82;
+                        tr = "tr:w-" + targetW + ",q-" + q + ",f-auto,c-at_max";
+                    }
+                    u.pathname = "/" + [endpoint, tr, ...rest].join("/");
+                    return u.toString();
+                } catch {
+                    return rawUrl;
+                }
+            }
             const PAGES = [
                 {
                     file: "1956C3DE-266A-4B87-95D6-B5705F71403D_1_201_a.webp",
@@ -1646,7 +1752,11 @@
                     place: "Riverside Bank",
                 },
             ];
-            PAGES.forEach((p) => (p.url = (p.file.startsWith("http") || p.file.startsWith("/") || p.file.startsWith("data:")) ? p.file : (DIR + p.file)));
+            PAGES.forEach((p) => {
+                const raw = (p.file.startsWith("http") || p.file.startsWith("/") || p.file.startsWith("data:")) ? p.file : (DIR + p.file);
+                p.fullUrl = raw;
+                p.url = buildOptimizedUrl(raw, false);
+            });
             let M = PAGES.length;
             const LAND = 6;
 
@@ -1778,44 +1888,208 @@
                     st.setProperty("--a2", ((1 - l2) * 0.62).toFixed(3));
                 }
             }
-            const decodedPageUrls = new Set();
-            function decodePageImage(page) {
-                if (!page || !page.url || decodedPageUrls.has(page.url)) {
-                    return Promise.resolve();
-                }
-                decodedPageUrls.add(page.url);
-                const im = new Image();
-                im.src = page.url;
-                return im.decode
-                    ? im.decode().catch(() => {})
-                    : new Promise((r) => {
-                          im.onload = im.onerror = r;
-                      });
+            /* ----------------------------------- adaptive image queue + aspect ratio */
+            const aspectRatios = new Map();
+            const imageStates = new Map(); // url -> 'idle' | 'loading' | 'loaded' | 'error'
+            const retryCounts = new Map();
+            const pendingQueue = []; // { url, priority }
+            const activeLoads = new Set();
+            let lastNavDir = "next";
+            let isDestroyed = false;
+
+            function getAspectRatio(page) {
+                if (!page) return 1760 / 1240;
+                const ar = aspectRatios.get(page.url) || aspectRatios.get(page.fullUrl);
+                if (ar && Number.isFinite(ar) && ar > 0.1 && ar < 10) return ar;
+                return 1760 / 1240;
             }
-            function preloadAdjacentPages(centerIdx) {
-                if (!PAGES || M <= 0) return;
-                const indices = new Set([
-                    ((centerIdx % M) + M) % M,
-                    ((centerIdx - 1 + M) + M) % M,
-                    ((centerIdx + 1) % M + M) % M,
-                ]);
-                indices.forEach((i) => {
-                    decodePageImage(getPage(i));
+
+            function getLoadingConcurrency() {
+                if (isSlowNetwork()) return 1;
+                return isMobileScreen ? 2 : 3;
+            }
+
+            function onImageReady(url) {
+                const curPage = getPage(idx);
+                if (curPage && curPage.url === url) {
+                    layout();
+                    const fullWrap = book.querySelector(".sb-full");
+                    if (fullWrap) {
+                        const loader = fullWrap.querySelector(".sb-loading");
+                        if (loader) loader.remove();
+                        const im = fullWrap.querySelector("img");
+                        if (im) im.style.opacity = "1";
+                    }
+                    if (typeof syncZoomLayer === "function") syncZoomLayer();
+                    if (typeof placeLoupe === "function") placeLoupe();
+                }
+            }
+
+            function pumpQueue() {
+                if (isDestroyed) return;
+                const maxConc = getLoadingConcurrency();
+                while (activeLoads.size < maxConc && pendingQueue.length > 0) {
+                    pendingQueue.sort((a, b) => a.priority - b.priority);
+                    const nextItem = pendingQueue.shift();
+                    if (!nextItem) break;
+                    const url = nextItem.url;
+                    const st = imageStates.get(url);
+                    if (st === "loaded" || activeLoads.has(url)) continue;
+
+                    activeLoads.add(url);
+                    imageStates.set(url, "loading");
+                    const t0 = performance.now();
+                    const im = new Image();
+                    im.decoding = "async";
+
+                    const finish = (ok) => {
+                        activeLoads.delete(url);
+                        if (isDestroyed) return;
+                        const elapsed = performance.now() - t0;
+                        if (elapsed > 1400) observedSlowNetwork = true;
+
+                        if (ok) {
+                            if (im.naturalWidth && im.naturalHeight) {
+                                aspectRatios.set(url, im.naturalWidth / im.naturalHeight);
+                            }
+                            imageStates.set(url, "loaded");
+                            onImageReady(url);
+                            pumpQueue();
+                        } else {
+                            const tries = (retryCounts.get(url) || 0) + 1;
+                            retryCounts.set(url, tries);
+                            if (tries <= 2) {
+                                imageStates.set(url, "idle");
+                                setTimeout(() => {
+                                    if (!isDestroyed) {
+                                        enqueueImage(url, nextItem.priority + 1);
+                                        pumpQueue();
+                                    }
+                                }, 400 * tries);
+                            } else {
+                                imageStates.set(url, "error");
+                            }
+                            pumpQueue();
+                        }
+                    };
+
+                    im.onload = () => {
+                        if (im.naturalWidth && im.naturalHeight) {
+                            aspectRatios.set(url, im.naturalWidth / im.naturalHeight);
+                        }
+                        if (typeof im.decode === "function") {
+                            im.decode().then(() => finish(true), () => finish(true));
+                        } else {
+                            finish(true);
+                        }
+                    };
+                    im.onerror = () => finish(false);
+                    im.src = url;
+                }
+            }
+
+            function enqueueImage(url, priority) {
+                if (!url || isDestroyed) return;
+                const st = imageStates.get(url);
+                if (st === "loaded" || activeLoads.has(url)) return;
+                const existing = pendingQueue.find((item) => item.url === url);
+                if (existing) {
+                    if (priority < existing.priority) existing.priority = priority;
+                } else {
+                    pendingQueue.push({ url, priority });
+                }
+            }
+
+            function prioritizeQueue(centerIdx, preferredDir) {
+                if (!PAGES || M <= 0 || isDestroyed) return;
+                const dir = preferredDir || lastNavDir || "next";
+                const forwardIdx = (centerIdx + 1) % M;
+                const backwardIdx = (centerIdx - 1 + M) % M;
+                const secondIdx = dir === "prev" ? backwardIdx : forwardIdx;
+                const thirdIdx = dir === "prev" ? forwardIdx : backwardIdx;
+
+                const ordered = [centerIdx, secondIdx, thirdIdx];
+                const seen = new Set(ordered);
+                for (let offset = 2; offset < M; offset++) {
+                    const fwd = (centerIdx + offset) % M;
+                    const bwd = (centerIdx - offset + M) % M;
+                    if (!seen.has(fwd)) { seen.add(fwd); ordered.push(fwd); }
+                    if (!seen.has(bwd)) { seen.add(bwd); ordered.push(bwd); }
+                }
+
+                ordered.forEach((pageIdx, prio) => {
+                    const p = getPage(pageIdx);
+                    if (p && p.url) enqueueImage(p.url, prio);
+                });
+                pumpQueue();
+            }
+
+            function decodePageImage(page) {
+                if (!page || !page.url) return Promise.resolve();
+                if (imageStates.get(page.url) === "loaded") return Promise.resolve();
+                enqueueImage(page.url, 0);
+                pumpQueue();
+                return new Promise((resolve) => {
+                    const check = () => {
+                        const st = imageStates.get(page.url);
+                        if (st === "loaded" || st === "error" || isDestroyed) {
+                            resolve();
+                        } else {
+                            setTimeout(check, 40);
+                        }
+                    };
+                    check();
                 });
             }
+
+            function preloadAdjacentPages(centerIdx) {
+                prioritizeQueue(centerIdx, lastNavDir);
+            }
+
+            window.addEventListener("pagehide", () => {
+                isDestroyed = true;
+                pendingQueue.length = 0;
+            });
+
             function paint() {
                 book.textContent = "";
+                layout();
                 if (!turn) {
                     const f = el("div", "sb-full");
-                    const im = new Image();
                     const page = getPage(idx);
-                    im.src = page.url;
+                    const isLoaded = imageStates.get(page.url) === "loaded";
+
+                    if (!isLoaded && page.url) {
+                        const loader = el("div", "sb-loading");
+                        loader.appendChild(el("div", "sb-loading-dot"));
+                        f.appendChild(loader);
+                    }
+
+                    const im = new Image();
                     im.alt = page.title;
                     im.draggable = false;
+                    im.decoding = "async";
+                    im.style.opacity = isLoaded ? "1" : "0";
+                    if (page.url) {
+                        im.src = page.url;
+                    }
+                    im.onload = function () {
+                        if (this.naturalWidth && this.naturalHeight) {
+                            aspectRatios.set(page.url, this.naturalWidth / this.naturalHeight);
+                            layout();
+                        }
+                        imageStates.set(page.url, "loaded");
+                        this.style.opacity = "1";
+                        const loader = f.querySelector(".sb-loading");
+                        if (loader) loader.remove();
+                    };
                     im.onerror = function () {
-                        const fallback = (page && page.fallbackUrl) ? page.fallbackUrl : (DIR + "1956C3DE-266A-4B87-95D6-B5705F71403D_1_201_a.webp");
-                        if (this.src !== fallback) {
+                        const fallback = (page && page.fallbackUrl) ? page.fallbackUrl : "";
+                        if (fallback && this.src !== fallback) {
                             this.src = fallback;
+                        } else {
+                            const loader = f.querySelector(".sb-loading");
+                            if (loader) loader.remove();
                         }
                     };
                     f.appendChild(im);
@@ -1857,7 +2131,9 @@
                 if (cornerEl) cornerEl.style.opacity = turn ? "0" : "1";
                 if (typeof syncZoomLayer === "function") syncZoomLayer();
                 if (typeof placeLoupe === "function") placeLoupe();
-                preloadAdjacentPages(idx);
+                if (!window.__SKETCHBOOK_AWAIT_API) {
+                    preloadAdjacentPages(idx);
+                }
             }
             function caption() {
                 capBox.textContent = "";
@@ -1891,8 +2167,34 @@
                 capOut.style.opacity = out.toFixed(3);
                 capIn.style.opacity = inn.toFixed(3);
             }
+            function fitBookToAspect(ar) {
+                const vw = window.innerWidth || 390;
+                const vh = window.innerHeight || 700;
+                const mobile = vw <= 768;
+                const stageW = stage.clientWidth || (vw - (mobile ? 24 : 64));
+                const availW = Math.max(240, Math.min(mobile ? stageW : 900, stageW));
+                const availH = mobile
+                    ? Math.max(260, Math.min(440, Math.round(vh * 0.56)))
+                    : Math.max(320, Math.min(640, Math.round(vh * 0.64)));
+
+                const safeAr = (ar && Number.isFinite(ar) && ar > 0.1 && ar < 10) ? ar : (1760 / 1240);
+                let w = availW;
+                let h = w / safeAr;
+                if (h > availH) {
+                    h = availH;
+                    w = h * safeAr;
+                }
+                const rw = Math.round(w);
+                const rh = Math.round(h);
+                book.style.width = rw + "px";
+                book.style.height = rh + "px";
+                sb3d.style.maxWidth = rw + "px";
+                sb3d.style.setProperty("--bw", rw + "px");
+                sb3d.style.setProperty("--bh", rh + "px");
+            }
             function layout() {
-                sb3d.style.setProperty("--bw", book.clientWidth + "px");
+                const activePage = getPage(turn ? turn.from : idx);
+                fitBookToAspect(getAspectRatio(activePage));
             }
             addEventListener("resize", layout);
 
@@ -2144,6 +2446,7 @@
 
             /* ------------------------------------------------------ turn control */
             function startTurn(dir, t) {
+                lastNavDir = dir || "next";
                 spring = null;
                 if (turn) {
                     idx = turn.to;
@@ -2233,13 +2536,17 @@
             window.goTo = goTo;
             window.setPages = function (newPages) {
                 if (!Array.isArray(newPages) || newPages.length === 0) return;
+                window.__SKETCHBOOK_AWAIT_API = false;
                 PAGES.length = 0;
+                pendingQueue.length = 0;
                 newPages.forEach(function (p) {
+                    const raw = (p.file && (p.file.startsWith("http") || p.file.startsWith("/") || p.file.startsWith("data:"))) ? p.file : (DIR + p.file);
                     PAGES.push({
                         file: p.file,
                         title: p.title || "",
                         place: p.place || "",
-                        url: (p.file && (p.file.startsWith("http") || p.file.startsWith("/") || p.file.startsWith("data:"))) ? p.file : (DIR + p.file)
+                        fullUrl: raw,
+                        url: buildOptimizedUrl(raw, false)
                     });
                 });
                 M = PAGES.length;
@@ -2247,6 +2554,7 @@
                 if (introOn) endIntro();
                 turn = null;
                 paint();
+                prioritizeQueue(idx, lastNavDir);
                 const pl = document.getElementById("plateList");
                 if (pl) {
                     pl.innerHTML = "";
@@ -2350,8 +2658,12 @@
    correct for: the book is drawn about its own centre. */
             const zoomWrap = document.getElementById("zoomWrap");
             const zoomInner = document.getElementById("zoomInner");
-            /* mirror whatever the book is currently showing into the magnified copy */
+            /* mirror whatever the book is currently showing into the magnified copy (desktop only) */
             function syncZoomLayer() {
+                if (isCoarsePointer || isMobileScreen || !loupeOn) {
+                    zoomInner.textContent = "";
+                    return;
+                }
                 zoomInner.textContent = "";
                 for (const c of book.children) {
                     if (c.classList.contains("sb-zone"))
@@ -2360,7 +2672,7 @@
                 }
             }
             function placeLoupe() {
-                if (lx === null) return;
+                if (isCoarsePointer || isMobileScreen || !loupeOn || lx === null) return;
                 const B = bookBox(),
                     bw = B.w,
                     bh = B.h;
@@ -2471,6 +2783,13 @@
                 loupe.classList.add("held");
                 loupe.setPointerCapture(e.pointerId);
                 hideHint();
+                // Upgrade zoom layer to full-resolution URL lazily only when desktop user grabs the loupe
+                const curPage = getPage(idx);
+                if (curPage && curPage.fullUrl && curPage.fullUrl !== curPage.url) {
+                    zoomInner.querySelectorAll("img").forEach((zImg) => {
+                        if (zImg.src !== curPage.fullUrl) zImg.src = curPage.fullUrl;
+                    });
+                }
             });
             loupe.addEventListener("pointermove", (e) => {
                 if (!lgrab) return;
@@ -2615,16 +2934,33 @@
                 idx = Q.has("shot")
                     ? (parseInt(Q.get("shot"), 10) || 0) % M
                     : 0;
-                paint();
+                layout();
                 applyView();
-                await decodePageImage(getPage(idx));
-                preloadAdjacentPages(idx);
+                if (window.__SKETCHBOOK_AWAIT_API) {
+                    // Render lightweight placeholder without downloading fallback images while API is in flight
+                    book.textContent = "";
+                    const f = el("div", "sb-full");
+                    const loader = el("div", "sb-loading");
+                    loader.appendChild(el("div", "sb-loading-dot"));
+                    f.appendChild(loader);
+                    book.appendChild(f);
+                    // Safety fallback if parent API takes > 4s
+                    setTimeout(() => {
+                        if (window.__SKETCHBOOK_AWAIT_API) {
+                            window.__SKETCHBOOK_AWAIT_API = false;
+                            paint();
+                            prioritizeQueue(idx, lastNavDir);
+                        }
+                    }, 4000);
+                } else {
+                    paint();
+                    await decodePageImage(getPage(idx));
+                    prioritizeQueue(idx, lastNavDir);
+                }
                 if (document.fonts && document.fonts.ready)
                     await document.fonts.ready.catch(() => {});
                 syncZoom();
-                restLoupe();
-                idx = 0;
-                paint();
+                if (!isCoarsePointer && !isMobileScreen) restLoupe();
             })();
 
             // Forward mouse wheel events to parent window so Lenis smooth scrolling processes them continuously
