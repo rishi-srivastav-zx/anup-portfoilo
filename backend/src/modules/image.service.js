@@ -25,8 +25,15 @@ function getImageKit() {
 const DEFAULT_FOLDER = "/portfolio";
 const MB = 1024 * 1024;
 
-const MAX_IMAGE_SIZE = 20 * MB; // input; output WebP chhota ho jata hai
-const MAX_VIDEO_SIZE = 100 * MB;
+export const MAX_IMAGE_SIZE_MB = Number(process.env.MAX_IMAGE_UPLOAD_MB) || 5;
+export const MAX_IMAGE_SIZE = MAX_IMAGE_SIZE_MB * MB;
+export const MAX_VIDEO_SIZE = 100 * MB;
+export const ALLOWED_IMAGE_MIME_TYPES = new Set([
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+]);
 
 const WEBP_QUALITY = 80;
 const IMAGE_MAX_WIDTH = 2000;
@@ -59,17 +66,31 @@ const getMediaType = (file) => {
         throw new MediaUploadError("File is required");
     }
 
-    const type = file.mimetype?.split("/")[0];
+    if (typeof file.size !== "number" || file.size <= 0) {
+        throw new MediaUploadError("Uploaded file is empty (0 bytes).", {
+            status: 400,
+        });
+    }
+
+    const mime = (file.mimetype || "").toLowerCase();
+    const type = mime.split("/")[0];
     if (type !== "image" && type !== "video") {
         throw new MediaUploadError(`Unsupported file type: ${file.mimetype}`, {
             status: 415,
         });
     }
 
+    if (type === "image" && !ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
+        throw new MediaUploadError(
+            "Unsupported image format. Allowed formats: JPEG, JPG, PNG, WebP.",
+            { status: 415 },
+        );
+    }
+
     const max = type === "image" ? MAX_IMAGE_SIZE : MAX_VIDEO_SIZE;
     if (file.size > max) {
         throw new MediaUploadError(
-            `${type} too large. Max ${max / MB}MB allowed`,
+            `${type === "image" ? "Image" : "Video"} size exceeds the maximum allowed limit of ${max / MB}MB.`,
             {
                 status: 413,
             },

@@ -16,6 +16,11 @@ import {
 import { SAMPLE_ADDITIONAL_PLATES } from "../config/sketchbook.config";
 import { useAuth } from "@/context/AuthContext";
 import { useSketchbook } from "../provider/SketchbookProvider";
+import {
+    ALLOWED_IMAGE_ACCEPT,
+    ALLOWED_IMAGE_LABEL,
+    validateImageUploadFile,
+} from "@/config/imageUploadConfig";
 
 export function ImageManagerModal() {
     const { isAuthenticated, isInitializing } = useAuth();
@@ -72,16 +77,10 @@ export function ImageManagerModal() {
     if (!isImageManagerOpen || isInitializing || !isAuthenticated) return null;
 
     const handleFileChange = (file: File) => {
-        if (!file.type.startsWith("image/")) {
-            setFormError(
-                "Please select a valid image file (PNG, JPG, WebP, SVG).",
-            );
-            return;
-        }
-        if (file.size > 3 * 1024 * 1024) {
-            setFormError(
-                "Image file exceeds 3MB. Please select an optimized image under 3MB.",
-            );
+        const validation = validateImageUploadFile(file);
+        if (!validation.valid) {
+            setFormError(validation.error || "Invalid image file.");
+            if (fileInputRef.current) fileInputRef.current.value = "";
             return;
         }
         setFormError("");
@@ -248,7 +247,7 @@ export function ImageManagerModal() {
                                         <input
                                             ref={fileInputRef}
                                             type="file"
-                                            accept="image/*"
+                                            accept={ALLOWED_IMAGE_ACCEPT}
                                             className="hidden"
                                             onChange={(e) => {
                                                 if (
@@ -284,9 +283,7 @@ export function ImageManagerModal() {
                                                     drop your image here
                                                 </p>
                                                 <p className="text-[11px] text-[#2b2721]/50 font-sans">
-                                                    PNG, JPG, WebP with
-                                                    transparent or botanical
-                                                    background works best
+                                                    {ALLOWED_IMAGE_LABEL}
                                                 </p>
                                             </div>
                                         )}

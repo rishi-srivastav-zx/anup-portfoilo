@@ -9,6 +9,11 @@ import {
   getImageDimensions,
 } from "@/app/utils/imageConverter";
 import {
+  ALLOWED_IMAGE_ACCEPT,
+  ALLOWED_IMAGE_LABEL,
+  validateImageUploadFile,
+} from "@/config/imageUploadConfig";
+import {
   UploadCloud,
   Image as ImageIcon,
   AlertCircle,
@@ -53,13 +58,33 @@ export default function Step2Media() {
     setUploadError("");
 
     const currentCount = gallery.length;
-    const incomingFiles = Array.from(filesList).filter((f) =>
-      f.type.startsWith("image/")
-    );
+    const rawFiles = Array.from(filesList);
+    const incomingFiles = [];
+    const validationErrors = [];
+
+    for (const f of rawFiles) {
+      const check = validateImageUploadFile(f);
+      if (check.valid) {
+        incomingFiles.push(f);
+      } else if (check.error) {
+        validationErrors.push(check.error);
+      }
+    }
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
 
     if (incomingFiles.length === 0) {
-      setUploadError("Please select valid image files (JPG, PNG, WebP, AVIF).");
+      setUploadError(
+        validationErrors[0] ||
+          "Please select valid image files (JPEG, JPG, PNG, WebP)."
+      );
       return;
+    }
+
+    if (validationErrors.length > 0) {
+      setUploadError(validationErrors[0]);
     }
 
     if (currentCount >= MAX_IMAGES) {
@@ -247,7 +272,7 @@ export default function Step2Media() {
               ref={fileInputRef}
               type="file"
               multiple
-              accept="image/*"
+              accept={ALLOWED_IMAGE_ACCEPT}
               onChange={(e) => handleFiles(e.target.files)}
               disabled={isProcessing || gallery.length >= MAX_IMAGES}
               className="hidden"
@@ -279,7 +304,7 @@ export default function Step2Media() {
                       : "Drag & drop images here or click to browse"}
                   </p>
                   <p className="text-[11px] font-mono-tech text-[#6B625A]">
-                    Supports JPG, PNG, WebP, AVIF &bull; Auto-converted to high-res WebP
+                    Supports {ALLOWED_IMAGE_LABEL} &bull; Auto-converted to WebP
                   </p>
                 </div>
               )}

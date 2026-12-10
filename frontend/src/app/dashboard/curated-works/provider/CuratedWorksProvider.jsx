@@ -5,13 +5,12 @@ import { sketchbookService } from "@/api";
 import { convertToWebP } from "@/app/utils/imageConverter";
 import {
     MAX_PLATES,
-    MAX_FILE_SIZE_BYTES,
     MAX_DESCRIPTION_WORDS,
     isVideoFile,
-    isPhotoFile,
     countWords,
     clampToMaxWords,
 } from "../config/curatedWorksConfig";
+import { validateImageUploadFile } from "@/config/imageUploadConfig";
 
 const CuratedWorksContext = createContext(null);
 
@@ -73,7 +72,7 @@ export function CuratedWorksProvider({ children }) {
         fetchPlates();
     }, [fetchPlates]);
 
-    // File selection: reject videos, convert any photo to WebP, and generate a guaranteed preview
+    // File selection: validate size & format BEFORE processing/uploading
     const handleFileSelect = async (file) => {
         if (!file) return;
 
@@ -83,14 +82,9 @@ export function CuratedWorksProvider({ children }) {
             return;
         }
 
-        if (!isPhotoFile(file)) {
-            setErrorMsg("Unsupported file. Please upload a valid photo/image file.");
-            if (fileInputRef.current) fileInputRef.current.value = "";
-            return;
-        }
-
-        if (file.size > MAX_FILE_SIZE_BYTES) {
-            setErrorMsg("File exceeds the maximum 20MB limit.");
+        const validation = validateImageUploadFile(file);
+        if (!validation.valid) {
+            setErrorMsg(validation.error);
             if (fileInputRef.current) fileInputRef.current.value = "";
             return;
         }

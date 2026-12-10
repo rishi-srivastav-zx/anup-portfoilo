@@ -7,6 +7,7 @@ import {
     MAX_PLATES,
     MAX_DESCRIPTION_WORDS,
     ACCEPTED_EXTENSIONS,
+    ALLOWED_IMAGE_LABEL,
     countWords,
 } from "../config/curatedWorksConfig";
 import { useCuratedWorks } from "../provider/CuratedWorksProvider";
@@ -142,7 +143,7 @@ export default function PlateUploadForm() {
                                 Click or drag & drop any photo
                             </span>
                             <span className="text-[10px] text-[#8C8278] font-mono mt-1">
-                                Any photo format (auto-converts to WebP, max 20MB · no videos)
+                                {ALLOWED_IMAGE_LABEL} &bull; Auto-converts to WebP
                             </span>
                         </label>
                     )}

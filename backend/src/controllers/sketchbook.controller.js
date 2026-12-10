@@ -1,6 +1,12 @@
 import { performance } from "node:perf_hooks";
 import * as sketchbookRepository from "../repositories/sketchbook.repository.js";
-import { uploadMedia, deleteMedia } from "../modules/image.service.js";
+import {
+    uploadMedia,
+    deleteMedia,
+    MAX_IMAGE_SIZE,
+    MAX_IMAGE_SIZE_MB,
+    ALLOWED_IMAGE_MIME_TYPES,
+} from "../modules/image.service.js";
 import { recordCacheStatus } from "../utils/performanceTracker.js";
 
 const MAX_SKETCHBOOK_IMAGES = 10;
@@ -81,6 +87,13 @@ export const handleUploadSketchbookImage = async (req, res, next) => {
             });
         }
 
+        if (!file.size || file.size <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Uploaded image file is empty (0 bytes).",
+            });
+        }
+
         const mime = (file.mimetype || "").toLowerCase();
         if (mime.startsWith("video/") || VIDEO_EXT_RE.test(file.originalname || "")) {
             return res.status(415).json({
@@ -89,10 +102,17 @@ export const handleUploadSketchbookImage = async (req, res, next) => {
             });
         }
 
-        if (!mime.startsWith("image/")) {
+        if (!ALLOWED_IMAGE_MIME_TYPES.has(mime)) {
             return res.status(415).json({
                 success: false,
-                message: "Only photo/image files are allowed.",
+                message: "Unsupported image format. Allowed formats: JPEG, JPG, PNG, WebP.",
+            });
+        }
+
+        if (file.size > MAX_IMAGE_SIZE) {
+            return res.status(413).json({
+                success: false,
+                message: `Image size exceeds the maximum allowed limit of ${MAX_IMAGE_SIZE_MB}MB.`,
             });
         }
 

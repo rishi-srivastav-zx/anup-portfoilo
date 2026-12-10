@@ -87,16 +87,6 @@
                     cover no-repeat;
                 opacity: 1;
             }
-            @media (max-width: 768px) {
-                .wash {
-                    background: radial-gradient(
-                        ellipse at 50% 40%,
-                        #efe7db 0%,
-                        #e6ddd2 65%,
-                        #dcd1c3 100%
-                    );
-                }
-            }
             .wash:after {
                 content: "";
                 position: absolute;
@@ -421,17 +411,10 @@
             }
             .sb-book {
                 position: relative;
-                width: var(--bw, 100%);
-                height: var(--bh, auto);
-                min-height: 220px;
+                width: 100%;
+                aspect-ratio: 1760/1240;
                 transform-style: preserve-3d;
                 z-index: 1;
-                transition: width 0.24s ease, height 0.24s ease;
-            }
-            @media (prefers-reduced-motion: reduce) {
-                .sb-book {
-                    transition: none;
-                }
             }
 
             /* The book sits on a surface, so its shadow is a soft pool underneath —
@@ -570,7 +553,7 @@
                 position: absolute;
                 top: 0;
                 width: var(--bw, 100%);
-                height: var(--bh, 100%);
+                height: 100%;
                 object-fit: contain;
                 max-width: none;
                 display: block;
@@ -702,8 +685,7 @@
                 backface-visibility: hidden;
                 -webkit-backface-visibility: hidden;
                 background-repeat: no-repeat;
-                background-size: var(--bw, 0px) var(--bh, 100%);
-                background-position-y: center;
+                background-size: var(--bw, 0px) 100%;
             }
             .face.back {
                 transform: rotateY(180deg);
@@ -1446,6 +1428,21 @@
         <div class="wash" aria-hidden="true"></div>
         <main class="page home">
             <section id="sketchbook" class="hero">
+                <img
+                    class="botany l"
+                    src="/landing-pages/meng-to-sketchbook/botany-left.png"
+                    onerror="if(this.src!=='meng-to-sketchbook/botany-left.png')this.src='meng-to-sketchbook/botany-left.png';"
+                    alt=""
+                    aria-hidden="true"
+                />
+                <img
+                    class="botany r"
+                    src="/landing-pages/meng-to-sketchbook/botany-right.png"
+                    onerror="if(this.src!=='meng-to-sketchbook/botany-right.png')this.src='meng-to-sketchbook/botany-right.png';"
+                    alt=""
+                    aria-hidden="true"
+                />
+
                 <div class="chapter-bridge">
                     <div class="chapter-pill">
                         <span class="chapter-dot"></span>
@@ -1610,29 +1607,6 @@
             const isMobileScreen = typeof window !== "undefined" && window.innerWidth <= 768;
             const isCoarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches;
             const DIR = isMobileScreen ? "meng-to-sketchbook/mobile/" : "meng-to-sketchbook/";
-
-            // Inject decorative botanical images ONLY on desktop viewports (> 900px) so mobile never downloads hidden assets
-            if (typeof window !== "undefined" && window.innerWidth > 900) {
-                const heroEl = document.getElementById("sketchbook");
-                if (heroEl) {
-                    const bL = document.createElement("img");
-                    bL.className = "botany l";
-                    bL.src = "/landing-pages/meng-to-sketchbook/botany-left.png";
-                    bL.alt = "";
-                    bL.setAttribute("aria-hidden", "true");
-                    bL.onerror = function () { if (!this.src.endsWith("meng-to-sketchbook/botany-left.png")) this.src = "meng-to-sketchbook/botany-left.png"; };
-
-                    const bR = document.createElement("img");
-                    bR.className = "botany r";
-                    bR.src = "/landing-pages/meng-to-sketchbook/botany-right.png";
-                    bR.alt = "";
-                    bR.setAttribute("aria-hidden", "true");
-                    bR.onerror = function () { if (!this.src.endsWith("meng-to-sketchbook/botany-right.png")) this.src = "meng-to-sketchbook/botany-right.png"; };
-
-                    heroEl.insertBefore(bR, heroEl.firstChild);
-                    heroEl.insertBefore(bL, heroEl.firstChild);
-                }
-            }
 
             // Network & ImageKit responsive URL helpers
             let observedSlowNetwork = false;
@@ -2167,34 +2141,8 @@
                 capOut.style.opacity = out.toFixed(3);
                 capIn.style.opacity = inn.toFixed(3);
             }
-            function fitBookToAspect(ar) {
-                const vw = window.innerWidth || 390;
-                const vh = window.innerHeight || 700;
-                const mobile = vw <= 768;
-                const stageW = stage.clientWidth || (vw - (mobile ? 24 : 64));
-                const availW = Math.max(240, Math.min(mobile ? stageW : 900, stageW));
-                const availH = mobile
-                    ? Math.max(260, Math.min(440, Math.round(vh * 0.56)))
-                    : Math.max(320, Math.min(640, Math.round(vh * 0.64)));
-
-                const safeAr = (ar && Number.isFinite(ar) && ar > 0.1 && ar < 10) ? ar : (1760 / 1240);
-                let w = availW;
-                let h = w / safeAr;
-                if (h > availH) {
-                    h = availH;
-                    w = h * safeAr;
-                }
-                const rw = Math.round(w);
-                const rh = Math.round(h);
-                book.style.width = rw + "px";
-                book.style.height = rh + "px";
-                sb3d.style.maxWidth = rw + "px";
-                sb3d.style.setProperty("--bw", rw + "px");
-                sb3d.style.setProperty("--bh", rh + "px");
-            }
             function layout() {
-                const activePage = getPage(turn ? turn.from : idx);
-                fitBookToAspect(getAspectRatio(activePage));
+                sb3d.style.setProperty("--bw", book.clientWidth + "px");
             }
             addEventListener("resize", layout);
 
