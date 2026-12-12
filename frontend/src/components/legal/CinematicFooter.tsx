@@ -95,6 +95,16 @@ export default function CinematicFooter({ onSecretClick }: CinematicFooterProps 
                 </Link>
               </li>
               <li>
+                <Link href="/sitemap#blogs" className="text-[#6B625A] hover:text-[#14100E] transition-colors">
+                  All Blog Articles
+                </Link>
+              </li>
+              <li>
+                <Link href="/sitemap" className="text-[#6B625A] hover:text-[#14100E] transition-colors">
+                  Site Map
+                </Link>
+              </li>
+              <li>
                 <a
                   href="https://wa.me/?text=Hi%20Anup%2C%20I%20am%20reaching%20out%20from%20your%20cinematography%20portfolio%20regarding%20a%20project"
                   target="_blank"
@@ -143,6 +153,15 @@ export default function CinematicFooter({ onSecretClick }: CinematicFooterProps 
               className="hover:text-[#14100E] underline underline-offset-4 transition-colors"
             >
               Terms & Conditions
+            </Link>
+
+            <span>·</span>
+
+            <Link
+              href="/sitemap"
+              className="hover:text-[#14100E] underline underline-offset-4 transition-colors"
+            >
+              Site Map
             </Link>
 
             <span>·</span>

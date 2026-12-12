@@ -113,6 +113,15 @@ export default function Footer({ onNavigate, onSelectCategory, categories }: Foo
               </li>
               <li>
                 <a
+                  href="/#visuals"
+                  onClick={(e) => handleLink(e, '/#visuals')}
+                  className="text-[#6B625A] hover:text-[#012CEB] transition-colors"
+                >
+                  Visual Sketchbook
+                </a>
+              </li>
+              <li>
+                <a
                   href="/blog"
                   onClick={(e) => handleLink(e, '/blog')}
                   className="text-[#012CEB] font-semibold transition-colors"
@@ -174,6 +183,12 @@ export default function Footer({ onNavigate, onSelectCategory, categories }: Foo
             <DeveloperCredit className="hover:text-[#14100E]" />
           </div>
           <div className="flex items-center gap-4">
+            <Link
+              href="/sitemap"
+              className="text-[#6B625A] hover:text-[#14100E] underline underline-offset-4 transition-colors"
+            >
+              Site Map
+            </Link>
             <Link
               href="/privacy-policy"
               className="text-[#6B625A] hover:text-[#14100E] underline underline-offset-4 transition-colors"

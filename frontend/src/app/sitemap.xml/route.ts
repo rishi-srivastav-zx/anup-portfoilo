@@ -1,41 +1,36 @@
 import { NextResponse } from 'next/server';
 import {
   SITEMAP_REVALIDATE_SECONDS,
+  SitemapIndexEntry,
   getProductionSiteUrl,
 } from '@/lib/sitemap/config';
-import { getAllSitemapEntries } from '@/lib/sitemap/fetchers';
-import {
-  buildSitemapIndexXml,
-  buildUrlsetXml,
-  paginateEntriesForSitemaps,
-} from '@/lib/sitemap/xml';
+import { fetchAllPublishedBlogEntries } from '@/lib/sitemap/fetchers';
+import { buildSitemapIndexXml } from '@/lib/sitemap/xml';
 
 export const revalidate = 3600;
 
 export async function GET() {
   const siteUrl = getProductionSiteUrl();
-  const entries = await getAllSitemapEntries(siteUrl);
-  const chunks = paginateEntriesForSitemaps(entries);
+  const blogEntries = await fetchAllPublishedBlogEntries(siteUrl);
 
-  let xml: string;
+  const latestBlogMod = blogEntries
+    .map((b) => b.lastmod)
+    .filter((d): d is string => Boolean(d))
+    .sort()
+    .at(-1);
 
-  if (chunks.length <= 1) {
-    xml = buildUrlsetXml(chunks[0] ?? []);
-  } else {
-    const indexEntries = chunks.map((chunk, idx) => {
-      const latestMod = chunk
-        .map((item) => item.lastmod)
-        .filter((d): d is string => Boolean(d))
-        .sort()
-        .at(-1);
+  const indexEntries: SitemapIndexEntry[] = [
+    {
+      loc: `${siteUrl}/sitemap-pages.xml`,
+      ...(latestBlogMod ? { lastmod: latestBlogMod } : {}),
+    },
+    {
+      loc: `${siteUrl}/sitemap-blogs.xml`,
+      ...(latestBlogMod ? { lastmod: latestBlogMod } : {}),
+    },
+  ];
 
-      return {
-        loc: `${siteUrl}/sitemap/${idx + 1}.xml`,
-        ...(latestMod ? { lastmod: latestMod } : {}),
-      };
-    });
-    xml = buildSitemapIndexXml(indexEntries);
-  }
+  const xml = buildSitemapIndexXml(indexEntries);
 
   return new NextResponse(xml, {
     status: 200,

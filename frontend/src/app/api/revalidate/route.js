@@ -49,12 +49,21 @@ export async function POST(request) {
     }
 
     const rawSlug = typeof body.slug === 'string' ? body.slug.trim() : null;
-    const revalidatedPaths = ['/blog', '/sitemap.xml'];
+    const revalidatedPaths = [
+      '/blog',
+      '/sitemap',
+      '/sitemap.xml',
+      '/sitemap-pages.xml',
+      '/sitemap-blogs.xml',
+    ];
 
     // Purge blog Data Cache tag, listing, and sitemap route caches
     revalidateTag('blogs', { expire: 0 });
     revalidatePath('/blog');
+    revalidatePath('/sitemap');
     revalidatePath('/sitemap.xml');
+    revalidatePath('/sitemap-pages.xml');
+    revalidatePath('/sitemap-blogs.xml');
 
     // Purge specific article route cache if valid slug is provided
     if (rawSlug && SLUG_RE.test(rawSlug)) {

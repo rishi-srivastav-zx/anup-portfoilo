@@ -72,6 +72,9 @@ export function getStaticSitemapEntries(siteUrl: string): SitemapEntry[] {
       loc: `${siteUrl}/blog`,
     },
     {
+      loc: `${siteUrl}/sitemap`,
+    },
+    {
       loc: `${siteUrl}/privacy-policy`,
       lastmod: '2026-11-06T00:00:00.000Z',
     },

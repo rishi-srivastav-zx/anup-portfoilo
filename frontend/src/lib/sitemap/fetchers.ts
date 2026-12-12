@@ -7,6 +7,8 @@ const FETCH_TIMEOUT_MS = 10000;
 
 interface RawBlogRecord {
   slug?: string;
+  title?: string;
+  category?: string;
   status?: string;
   canonicalUrl?: string;
   canonical_url?: string;
@@ -14,8 +16,20 @@ interface RawBlogRecord {
   updated_at?: string;
   publishedAt?: string;
   published_at?: string;
+  deletedAt?: string | null;
+  deleted_at?: string | null;
+  isDeleted?: boolean;
+  is_deleted?: boolean;
   isFeatured?: boolean;
   is_featured?: boolean;
+}
+
+export interface BlogDirectoryItem {
+  slug: string;
+  title: string;
+  category?: string;
+  url: string;
+  lastmod?: string;
 }
 
 interface BlogListResponse {
@@ -94,9 +108,9 @@ function resolveBlogCanonicalUrl(raw: RawBlogRecord, siteUrl: string): string | 
 }
 
 /**
- * Fetches all published blog entries from the backend API across all pages.
+ * Fetches all published blog records from the backend API across all pages.
  */
-export async function fetchAllPublishedBlogEntries(siteUrl: string): Promise<SitemapEntry[]> {
+async function fetchAllPublishedBlogRecords(): Promise<RawBlogRecord[]> {
   const firstPage = await fetchBlogPage(1);
   if (!firstPage || !Array.isArray(firstPage.data)) {
     return [];
@@ -118,9 +132,19 @@ export async function fetchAllPublishedBlogEntries(siteUrl: string): Promise<Sit
     }
   }
 
+  return allRecords;
+}
+
+/**
+ * Fetches all published blog entries from the backend API across all pages.
+ */
+export async function fetchAllPublishedBlogEntries(siteUrl: string): Promise<SitemapEntry[]> {
+  const allRecords = await fetchAllPublishedBlogRecords();
+
   const entries: SitemapEntry[] = [];
   for (const record of allRecords) {
-    if (record.status && record.status !== 'published') continue;
+    if (record.deletedAt || record.deleted_at || record.isDeleted || record.is_deleted) continue;
+    if (record.status && record.status.toLowerCase() !== 'published') continue;
 
     const loc = resolveBlogCanonicalUrl(record, siteUrl);
     if (!loc) continue;
@@ -135,7 +159,41 @@ export async function fetchAllPublishedBlogEntries(siteUrl: string): Promise<Sit
     });
   }
 
-  return entries;
+  return deduplicateEntries(entries);
+}
+
+/**
+ * Fetches published blog directory items (slug, title, category, url, lastmod) for HTML sitemap & internal linking.
+ */
+export async function fetchPublishedBlogDirectory(siteUrl: string): Promise<BlogDirectoryItem[]> {
+  const allRecords = await fetchAllPublishedBlogRecords();
+  const seen = new Set<string>();
+  const items: BlogDirectoryItem[] = [];
+
+  for (const record of allRecords) {
+    if (record.deletedAt || record.deleted_at || record.isDeleted || record.is_deleted) continue;
+    if (record.status && record.status.toLowerCase() !== 'published') continue;
+    const rawSlug = typeof record.slug === 'string' ? record.slug.trim() : '';
+    if (!rawSlug) continue;
+
+    const loc = resolveBlogCanonicalUrl(record, siteUrl);
+    if (!loc || seen.has(loc)) continue;
+    seen.add(loc);
+
+    const lastmod = formatW3cDate(
+      record.updatedAt || record.updated_at || record.publishedAt || record.published_at
+    );
+
+    items.push({
+      slug: rawSlug,
+      title: (record.title || rawSlug).trim(),
+      ...(record.category ? { category: record.category.trim() } : {}),
+      url: loc,
+      ...(lastmod ? { lastmod } : {}),
+    });
+  }
+
+  return items;
 }
 
 /**
