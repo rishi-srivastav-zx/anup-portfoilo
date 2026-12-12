@@ -1,5 +1,4 @@
-import HeroSection from "./hero-section/page";
-import { OriginSection } from "@/components/origin-section/components/OriginSection";
+import HeroToAboutStage from "@/components/HeroToAboutStage";
 import MyImagesSection from "@/components/my-images-section";
 import BestWorkSection from "@/components/best-work-section";
 import ContactFooterSection from "@/components/footer-section/App";
@@ -128,10 +127,7 @@ export default function Home() {
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
             />
             <main className="flex flex-col">
-                <HeroSection />
-                <section id="about" aria-label="About Anup Rawat">
-                    <OriginSection />
-                </section>
+                <HeroToAboutStage />
                 <section id="visuals" aria-label="Visual Gallery">
                     <MyImagesSection />
                 </section>

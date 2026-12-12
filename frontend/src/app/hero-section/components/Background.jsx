@@ -145,6 +145,15 @@ export default function Background() {
                     borderRadius: "50% 50% 50% 0",
                 }}
             />
+
+            {/* Seamless bottom fade to #E6DDD2 so Hero-to-About has no hard edge */}
+            <div
+                className="absolute inset-x-0 bottom-0 h-28 pointer-events-none"
+                style={{
+                    background:
+                        "linear-gradient(to bottom, rgba(230,221,210,0) 0%, #E6DDD2 100%)",
+                }}
+            />
         </div>
     );
 }

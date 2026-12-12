@@ -1,4 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { getProductionSiteUrl } from "@/lib/sitemap/config";
 
@@ -74,27 +75,6 @@ export default function RootLayout({ children }) {
             className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
         >
             <head>
-                {/* Google Tag (gtag.js) & Google Tag Manager */}
-                <script
-                    async
-                    src="https://www.googletagmanager.com/gtm.js?id=GTM-TG87L66X"
-                />
-                <script
-                    dangerouslySetInnerHTML={{
-                        __html: `
-                            window.dataLayer = window.dataLayer || [];
-                            function gtag(){dataLayer.push(arguments);}
-                            gtag('js', new Date());
-                            gtag('config', 'GTM-TG87L66X');
-                            gtag('config', 'G-6YRCVQKEQM');
-                            window.dataLayer.push({
-                                'gtm.start': new Date().getTime(),
-                                event: 'gtm.js'
-                            });
-                        `,
-                    }}
-                />
-
                 <link rel="preconnect" href="https://ik.imagekit.io" crossOrigin="anonymous" />
                 <link rel="icon" href="/favicon.ico" sizes="any" />
                 <link rel="icon" href="/favicon.webp" type="image/webp" />
@@ -116,6 +96,24 @@ export default function RootLayout({ children }) {
                 />
             </head>
             <body className="min-h-full flex flex-col font-sans">
+                {/* Google Tag (gtag.js) & Google Tag Manager */}
+                <Script
+                    src="https://www.googletagmanager.com/gtm.js?id=GTM-TG87L66X"
+                    strategy="afterInteractive"
+                />
+                <Script id="gtm-init" strategy="afterInteractive">
+                    {`
+                        window.dataLayer = window.dataLayer || [];
+                        function gtag(){dataLayer.push(arguments);}
+                        gtag('js', new Date());
+                        gtag('config', 'GTM-TG87L66X');
+                        gtag('config', 'G-6YRCVQKEQM');
+                        window.dataLayer.push({
+                            'gtm.start': new Date().getTime(),
+                            event: 'gtm.js'
+                        });
+                    `}
+                </Script>
                 {/* Google Tag Manager (noscript) */}
                 <noscript>
                     <iframe

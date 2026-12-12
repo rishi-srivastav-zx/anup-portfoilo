@@ -5,7 +5,16 @@ import { motion, useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import { useHeroConfig, useHeroMotion } from "../provider/HeroProvider";
 
-export default function Portrait() {
+export default function Portrait({
+    outerClassName = "absolute inset-x-0 top-[52%] -translate-y-[46%] z-20 flex justify-center pointer-events-none",
+    frameRef = null,
+    backdropRef = null,
+    maskRef = null,
+    fadeOverlayRef = null,
+    mobileNameLeftRef = null,
+    mobileNameRightRef = null,
+    captionRef = null,
+} = {}) {
     const { config } = useHeroConfig();
     const { mousePosition, setHoveringPortrait } = useHeroMotion();
     const { images, content: { heroName } } = config;
@@ -49,12 +58,13 @@ export default function Portrait() {
     };
 
     return (
-        <div className="absolute inset-x-0 top-[52%] -translate-y-[46%] z-20 flex justify-center pointer-events-none">
+        <div className={outerClassName}>
             <motion.div
                 animate={{ x: portraitX, y: portraitY }}
                 transition={{ type: "spring", stiffness: 50, damping: 25 }}
                 className="pointer-events-auto"
             >
+            <div ref={frameRef} className="pointer-events-auto">
                 <motion.div
                     initial={{ y: shouldReduceMotion ? 0 : 50, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}
@@ -66,10 +76,22 @@ export default function Portrait() {
                         opacity: { duration: 1.2, delay: 0.2 },
                         scale: { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
                     }}
-                    className="relative w-[clamp(300px,95vw,390px)] sm:w-[clamp(320px,44vw,500px)] lg:w-[clamp(440px,50vw,680px)] max-h-[calc(100svh-120px)] sm:max-h-[calc(100svh-140px)] aspect-[836/712] select-none"
+                    className="relative w-[clamp(300px,95vw,390px)] sm:w-[clamp(320px,44vw,500px)] lg:w-[clamp(440px,50vw,680px)] max-h-[calc(100svh-120px)] sm:max-h-[calc(100svh-140px)] aspect-[836/712] select-none rounded-[inherit]"
                 >
+                    {/* Editorial Studio Backdrop (fades in only during mobile/tablet Hero-to-About transition) */}
+                    <div
+                        ref={backdropRef}
+                        aria-hidden="true"
+                        className="absolute inset-0 z-0 opacity-0 pointer-events-none rounded-[inherit] border border-[#14100E]/15 shadow-[0_24px_60px_-15px_rgba(20,16,14,0.28)]"
+                        style={{
+                            background:
+                                "radial-gradient(circle at 50% 35%, #2C2520 0%, #171310 75%, #0F0C0A 100%)",
+                        }}
+                    />
+
                     {/* Mobile Only Name: ANUP — positioned upward above the hair/forehead */}
                     <motion.div
+                        ref={mobileNameLeftRef}
                         variants={containerVariants}
                         initial="hidden"
                         animate="visible"
@@ -96,7 +118,8 @@ export default function Portrait() {
 
                     {/* Single Consolidated Portrait Cutout Image */}
                     <div
-                        className="relative w-full h-full z-10"
+                        ref={maskRef}
+                        className="relative w-full h-full z-10 rounded-[inherit] overflow-hidden"
                         style={{
                             maskImage:
                                 "linear-gradient(to bottom, black 0%, black 76%, rgba(0,0,0,0.7) 88%, transparent 100%)",
@@ -120,6 +143,7 @@ export default function Portrait() {
 
                     {/* Soft natural bottom gradient overlay matching warm beige background */}
                     <div
+                        ref={fadeOverlayRef}
                         className="absolute inset-x-0 bottom-0 z-20 pointer-events-none h-16 sm:h-20 md:h-28"
                         style={{
                             background:
@@ -127,8 +151,23 @@ export default function Portrait() {
                         }}
                     />
 
+                    {/* Editorial Plate Caption (fades in once portrait lands in About on mobile/tablet) */}
+                    <div
+                        ref={captionRef}
+                        aria-hidden="true"
+                        className="absolute inset-x-4 bottom-3 z-25 flex items-center justify-between opacity-0 pointer-events-none"
+                    >
+                        <span className="font-dm-mono text-[9px] sm:text-[10px] uppercase tracking-[0.22em] text-[#F4EDE4]/85">
+                            ANUP RAWAT
+                        </span>
+                        <span className="font-dm-mono text-[9px] sm:text-[10px] uppercase tracking-[0.2em] text-[#F4EDE4]/65">
+                            FTII &apos;24
+                        </span>
+                    </div>
+
                     {/* Mobile Only Name: RAWAT — positioned on the right side flanking head/shoulder */}
                     <motion.div
+                        ref={mobileNameRightRef}
                         variants={containerVariants}
                         initial="hidden"
                         animate="visible"
@@ -153,6 +192,7 @@ export default function Portrait() {
                         </motion.span>
                     </motion.div>
                 </motion.div>
+            </div>
             </motion.div>
         </div>
     );

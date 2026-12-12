@@ -27,9 +27,9 @@ const SIGNATURE_UNDERLINE_PATH =
 
 const SIGNATURE_CROSS_PATH = "M 822,144 C 836,140 858,136 878,133";
 
-// Standardized Breakpoint Helper: >= 786px is desktop; < 786px is mobile/tablet
+// Standardized Breakpoint Helper: >= 1025px is desktop; <= 1024px is mobile/tablet
 const checkIsDesktop = (): boolean =>
-    typeof window !== "undefined" && window.innerWidth >= 786;
+    typeof window !== "undefined" && window.innerWidth >= 1025;
 
 // Pure Mathematical interpolation & easing helpers
 const clamp = (val: number, min = 0, max = 1): number =>
@@ -1057,56 +1057,81 @@ export const OriginSection: React.FC = () => {
         updateVisuals(0);
     }, [updateVisuals]);
 
-    // ScrollTrigger to pin the section with standardized 786px breakpoint & optimized mobile distance
+    // ScrollTrigger to pin the section on Desktop (>= 1025px) only; <= 1024px uses MobileTabletAbout
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
 
-        const prefersReducedMotion =
-            typeof window !== "undefined" &&
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let st: ScrollTrigger | null = null;
 
-        if (prefersReducedMotion) {
-            targetProgressRef.current = 1.0;
-            progressRef.current = 1.0;
-            updateVisuals(1.0);
-            return;
-        }
+        const setupScrollTrigger = () => {
+            if (st) {
+                st.kill();
+                st = null;
+                stRef.current = null;
+            }
+            if (window.innerWidth < 1025) return;
 
-        const st = ScrollTrigger.create({
-            trigger: container,
-            pin: true,
-            start: "top top",
-            end: () => {
-                const isMobile = window.innerWidth < 786;
-                const vh = window.innerHeight;
-                return isMobile
-                    ? `+=${Math.round(vh * 3.4)}`
-                    : `+=${Math.max(Math.round(vh * 8.5), 7200)}`;
-            },
-            pinSpacing: true,
-            anticipatePin: 0,
-            invalidateOnRefresh: true,
-            onUpdate: (self) => {
-                targetProgressRef.current = self.progress;
-                progressRef.current = self.progress;
-                if (isVisibleRef.current) {
-                    updateVisuals(self.progress);
-                }
-            },
-        });
+            const prefersReducedMotion =
+                typeof window !== "undefined" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-        stRef.current = st;
+            if (prefersReducedMotion) {
+                targetProgressRef.current = 1.0;
+                progressRef.current = 1.0;
+                updateVisuals(1.0);
+                return;
+            }
+
+            st = ScrollTrigger.create({
+                trigger: container,
+                pin: true,
+                start: "top top",
+                end: () => `+=${Math.max(Math.round(window.innerHeight * 8.5), 7200)}`,
+                pinSpacing: true,
+                anticipatePin: 0,
+                invalidateOnRefresh: true,
+                onUpdate: (self) => {
+                    targetProgressRef.current = self.progress;
+                    progressRef.current = self.progress;
+                    if (isVisibleRef.current) {
+                        updateVisuals(self.progress);
+                    }
+                },
+            });
+
+            stRef.current = st;
+        };
+
+        setupScrollTrigger();
+
+        const handleBreakpointCheck = () => {
+            const isNowDesktop = window.innerWidth >= 1025;
+            if (isNowDesktop && !st) {
+                setupScrollTrigger();
+                ScrollTrigger.refresh();
+            } else if (!isNowDesktop && st) {
+                st.kill();
+                st = null;
+                stRef.current = null;
+                ScrollTrigger.refresh();
+            }
+        };
+
+        window.addEventListener("resize", handleBreakpointCheck, { passive: true });
 
         return () => {
-            st.kill();
-            stRef.current = null;
+            window.removeEventListener("resize", handleBreakpointCheck);
+            if (st) {
+                st.kill();
+                stRef.current = null;
+            }
         };
     }, [updateVisuals]);
 
     // Handle viewport resize and orientation changes with RAF throttling and breakpoint-only ScrollTrigger refresh
     const wasDesktopRef = useRef(
-        typeof window !== "undefined" ? window.innerWidth >= 786 : true,
+        typeof window !== "undefined" ? window.innerWidth >= 1025 : true,
     );
     const lastWidthRef = useRef(
         typeof window !== "undefined" ? window.innerWidth : 0,
@@ -1118,7 +1143,7 @@ export const OriginSection: React.FC = () => {
 
         const handleResize = () => {
             const curWidth = window.innerWidth;
-            const isDesktop = curWidth >= 786;
+            const isDesktop = curWidth >= 1025;
 
             // Ignore mobile URL-bar height-only resizes so ScrollTrigger doesn't thrash during scroll
             if (curWidth === lastWidthRef.current && !isDesktop) {
@@ -1143,7 +1168,7 @@ export const OriginSection: React.FC = () => {
             resizeTimer = setTimeout(() => {
                 const curWidth = window.innerWidth;
                 lastWidthRef.current = curWidth;
-                const isDesktop = curWidth >= 786;
+                const isDesktop = curWidth >= 1025;
                 wasDesktopRef.current = isDesktop;
                 ScrollTrigger.refresh();
                 updateVisuals(progressRef.current);
